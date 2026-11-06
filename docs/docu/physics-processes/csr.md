@@ -32,13 +32,13 @@ For more details, see the [Coherent Synchrotron Radiation](../../tutorial/tutori
 - **traj_step** (`float`): Trajectory step, or integration step, for CSR wake calculation. Default is `0.0002` [m].
 - **apply_step** (`float`): Approximate spacing between kernel evaluations within a CSR kick, in metres. Default is `0.0005`. Zero evaluates every selected trajectory point; it does not disable CSR. The kick interval is controlled separately by `step` and `Navigator.unit_step`.
 
-- **x_qbin** (`float`): Length or charge binning, with a range between 0 (length) and 1 (charge). Default is `0`.
+- **charge_binning_fraction** (`float`): Blend between length and charge binning, from `0` to `1`. Zero uses equal longitudinal widths; one adapts widths to the charge distribution, placing narrower bins in denser regions. Intermediate values blend normalized length and cumulative-charge coordinates. Default is `0`.
 - **n_bin** (`int`): Number of bins used for binning. Default is `100`.
 - **m_bin** (`int`): Multiple binning factor with shifted bins. Default is `5`.
 
 - **ip_method** (`int`): Method for smoothing (0: rectangular, 1: triangular, 2: Gaussian). Default is `2` (Gaussian).
 - **sp** (`float`): Gaussian RMS width divided by the full bin width. The actual width is `max(sp * bin_width, sigma_min)`. Nonpositive values use `0.5`. Default is `0.5`.
-- **step_unit** (`float`): If positive, quantize the longitudinal density-mesh spacing to multiples of this length, in metres. Default is `0` (automatic spacing). This does not change the navigator kick interval.
+- **mesh_step_quantum** (`float`): Spacing increment for the longitudinal density and wake mesh, in metres. A positive value rounds the automatically estimated mesh spacing to its nearest positive integer multiple and aligns the mesh bounds to the resulting spacing. Nonpositive values keep automatic spacing. Default is `0`. See the examples below.
 
 - **energy** (`float` or `None`): Reference energy in GeV, required when calculating the reference trajectory with Runge–Kutta. The CSR kick always uses the finite beam energy `p_array.E`, including when `csr.energy` is `None`.
 
@@ -54,6 +54,36 @@ For more details, see the [Coherent Synchrotron Radiation](../../tutorial/tutori
 - **sub_bin** (`SubBinning`): An instance of the SubBinning class for particle binning.
 - **bin_smoth** (`Smoothing`): An instance of the Smoothing class for applying smoothing to the CSR wakefield.
 - **k0_fin_anf** (`K0_fin_anf`): An instance of the K0_fin_anf class for further CSR-related calculations.
+
+### Binning and longitudinal mesh spacing
+
+`charge_binning_fraction` controls where the charge-bin boundaries are placed. The code forms a coordinate by blending normalized longitudinal position and normalized cumulative charge, using the supplied fraction for the charge contribution. It places boundaries uniformly in that blended coordinate. A fraction of `0.5` gives the two normalized coordinates equal weight.
+
+`mesh_step_quantum` controls a separate, uniformly spaced mesh on which the reconstructed density and CSR wake are evaluated. It is independent of the reference-trajectory spacing (`traj_step`) and of the distance between kicks (`step * Navigator.unit_step`).
+
+The smoothing method first estimates a mesh spacing `h_auto`. For Gaussian smoothing this initial estimate is one quarter of the smallest Gaussian RMS width, including the `sigma_min` floor. With a positive quantum `u = mesh_step_quantum`, the code chooses
+
+```python
+h = u * max(1, np.round(h_auto / u))
+```
+
+and rounds the lower and upper mesh bounds outward to multiples of `h`. Thus `u` is both the spacing increment and the minimum allowed mesh spacing; it does not set a fixed spacing or a fixed number of mesh points.
+
+| Automatically estimated spacing | Quantum | Chosen spacing |
+| --- | --- | --- |
+| 5.3 µm | 2 µm | 6 µm |
+| 4.7 µm | 2 µm | 4 µm |
+| 0.7 µm | 2 µm | 2 µm |
+
+All API values are in metres: a 2 µm quantum is `mesh_step_quantum=2e-6`. With `mesh_step_quantum=0`, the mesh spacing is chosen automatically and adjusted to fit an integer number of mesh intervals across the reconstructed density. Increasing the quantum can coarsen the mesh, so it needs the same resolution-convergence check as other mesh settings.
+
+The old names `x_qbin` and `step_unit` have been removed. Use `charge_binning_fraction` and `mesh_step_quantum`, respectively. Old constructor arguments raise `TypeError`; assigning an old attribute raises `AttributeError`, with the replacement named in the message. This also applies to `SaferCSR`.
+
+### Preparation and per-kick calculation
+
+`Navigator.add_physics_proc()` calls `prepare(lat)` when the process is registered. CSR prepares the reference trajectory at that point; it has no `ParticleArray` argument and does not calculate the bunch wake or cache the normal tracking kernels.
+
+At each `apply(p_array, delta_s)`, CSR reconstructs the current longitudinal density, calculates the kernels for the current mesh and beam energy, convolves them with the density, and applies the energy kick. A check of particle charges therefore belongs in a beam-aware part of this lifecycle, rather than in the existing lattice-only `prepare()` method.
 
 ### Density reconstruction and validation
 
@@ -71,13 +101,13 @@ The previously unused constructor options `filter_order`, `n_mesh`, and `debug` 
 Constructor to initialize the `CSR` class with the specified parameters, including binning, smoothing method, energy, and trajectory options.
 
 #### `K0_inf_anf(self, i, traj, wmin)`
-Calculates the convolution kernel for radiative interactions assuming an infinite straight line before the CSR region. The function returns the kernel and integrated kernel values.
+Integrates the radiative kernel along the sampled reference trajectory in the ultrarelativistic limit. Returns the retarded coordinates and integrated kernel values.
 
 #### `K0_fin_inf(self, i, traj, w_range, gamma)`
 Calculates the radiative interaction from the infinite straight line before the CSR region and computes the interaction using an analytical formula.
 
 #### `K0_inf_inf(self, i, traj, w_range)`
-Similar to `K0_fin_inf`, but this method handles the CSR region as infinite, with radiative interaction calculated analytically.
+Calculates the analytic contribution from the upstream infinite straight line in the ultrarelativistic limit.
 
 #### `CSR_K1(self, i, traj, NdW, gamma=None)`
 Calculates the CSR kernel for the given trajectory and mesh points. This method uses a combination of kernels to model the interaction.
@@ -92,7 +122,7 @@ Applies the CSR wake to the particle array (`p_array`) over a given path length 
 Finalizes the CSR calculations at the end of the tracking process.
 
 #### `calcualte_csr_wakes(self)`
-Calculates the CSR wakes for the entire trajectory. The method computes the kernels and stores them for later use during the CSR kick application.
+Legacy experimental helper that calculates kernels on a hard-coded mesh at a hard-coded energy. It is not called by `prepare()`, and normal `apply()` calculations do not use its stored kernels.
 
 #### `plot_wake(self, p_array, lam_K1, itr_ra, s1, st)`
 Plots the CSR wakes at each step and saves the resulting plots in the working folder. This method generates visualizations of the CSR effects on the particle beam.
