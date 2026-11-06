@@ -83,7 +83,29 @@ The old names `x_qbin` and `step_unit` have been removed. Use `charge_binning_fr
 
 `Navigator.add_physics_proc()` calls `prepare(lat)` when the process is registered. CSR prepares the reference trajectory at that point; it has no `ParticleArray` argument and does not calculate the bunch wake or cache the normal tracking kernels.
 
-At each `apply(p_array, delta_s)`, CSR reconstructs the current longitudinal density, calculates the kernels for the current mesh and beam energy, convolves them with the density, and applies the energy kick. A check of particle charges therefore belongs in a beam-aware part of this lifecycle, rather than in the existing lattice-only `prepare()` method.
+At each `apply(p_array, delta_s)`, CSR maps the navigator interval onto the physical reference orbit, reconstructs the current longitudinal density, calculates the kernels for the current mesh and beam energy, convolves them with the density, and integrates the energy kick over the physical path length. A check of particle charges therefore belongs in a beam-aware part of this lifecycle, rather than in the existing lattice-only `prepare()` method.
+
+### Trajectory coordinates and three-dimensional fields
+
+`prepare()` stores `csr_traj` as seven rows:
+
+| Rows | Meaning | Units |
+| --- | --- | --- |
+| `0` | Physical arc length along the reference orbit, measured from the CSR entrance | m |
+| `1:4` | Cartesian `X, Y, Z` positions in one fixed frame | m |
+| `4:7` | Unit tangent `d(X,Y,Z)/ds` | dimensionless |
+
+The CSR entrance is the origin, with tangent along `+Z`, horizontal axis `+X` and vertical axis `+Y`. A positive untilted bend turns towards `-X`. This is the position/arc-length/tangent representation used by the original MATLAB kernel. Cartesian `Z` and arc length `s` are distinct coordinates.
+
+Each subsequent element's field and tilt are interpreted in its entrance frame. CSR transports that frame with the reference orbit and transforms the sampled segment into the common Cartesian frame. Analytical arcs therefore support sequences of horizontal, vertical and tilted bends. RK integrates magnet references with physical arc length as its independent variable; it reaches the specified bend length even after preceding deflections. The analytical arc method remains available when `rk_traj=False`.
+
+Undulators automatically enable RK and require `csr.energy`. Their fields are integrated to the local Cartesian exit plane `Z=elem.l`, using the actual field-map length when supplied. The travelled path is longer than this axial length. CSR keeps both coordinates, maps navigator positions to the correct orbit samples, and uses the physical path length for the kick. `SaferCSR` uses the same mapping. An undulator's local field orbit must advance in local `Z`; the complete beamline may turn in any plane and need not advance in the initial global `Z` direction.
+
+For an arbitrary wiggler or helical trajectory, supply `Undulator(..., mag_field=field)`, where `field(x, y, z)` returns `(Bx, By, Bz)` in tesla and receives element-local Cartesian coordinates in metres. All three components are retained for custom callbacks and field maps. Two-column maps contain `(z, By)`, three-column maps contain `(z, Bx, By)`, and six-column maps contain `(x, y, z, Bx, By, Bz)` on a rectangular grid. File coordinates default to millimetres; the field callback uses metres and local `Z=0` at the map entrance.
+
+The analytical undulator fields honor both `Kx` (vertical field) and `Ky` (horizontal field), with `phase` applied to both components. A relative phase between components requires a custom field callback or map. The existing CSR cosine-field polarity for `end_poles=False` is retained; `end_poles=True` uses the existing end-pole model.
+
+With `Navigator.add_physics_proc(csr, start, stop)`, preparation includes the start element and ends at the **entrance** of the stop element. Use a marker after the last active element to include that element. Legacy direct `prepare()` calls that set only `indx0`/`indx1` retain their inclusive index range.
 
 ### Density reconstruction and validation
 
