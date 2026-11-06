@@ -5,22 +5,24 @@ description: CSR class
 ---
 
 
-# [CSR](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/csr.py#L702) Class
+# [CSR](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/csr.py) Class
 
-The [`CSR`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/csr.py#L702) class simulates the Coherent 
+The [`CSR`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/csr.py) class simulates the Coherent
 Synchrotron Radiation (CSR) effects in particle beams. It calculates the CSR wakefield and applies the CSR kick to the 
 particle array based on the beam's trajectory and energy.
 
 ### Simplest Example Usage
 ```python
+import ocelot as ocl
+
 # initialize CSR effect
-csr = CSR(step=1, n_bin=300, m_bin=5, sigma_min=.2e-6)
+csr = ocl.CSR(step=1, n_bin=300, m_bin=5, sigma_min=.2e-6)
 # create Navigator class with unit_step 0.05 m
-navi = Navigator(lat, unit_step=0.05) 
+navi = ocl.Navigator(lat, unit_step=0.05)
 # add csr process to navigator with start and stop elements (belongs to lat object)
 navi.add_physics_proc(csr, start_csr, stop_csr)
 # tracking particles (p_array - ParticleArray) with CSR effect 
-tws_csr, p_array = track(lat, p_array, navi)
+tws_csr, p_array = ocl.track(lat, p_array, navi)
 ```
 For more details, see the [Coherent Synchrotron Radiation](../../tutorial/tutorial-beam-dynamics/5_CSR.md) tutorial.
 
@@ -28,17 +30,17 @@ For more details, see the [Coherent Synchrotron Radiation](../../tutorial/tutori
 - **step** (`int`): Step size used for applying the CSR kick to the beam. Default is `1` [in Navigator.unit_step].
 - **sigma_min** (`float`): Minimal sigma used in Gaussian filtering. Default is `1.e-4`.
 - **traj_step** (`float`): Trajectory step, or integration step, for CSR wake calculation. Default is `0.0002` [m].
-- **apply_step** (`float`): Step size for calculating the CSR kick. Default is `0.0005` [m].
+- **apply_step** (`float`): Approximate spacing between kernel evaluations within a CSR kick, in metres. Default is `0.0005`. Zero evaluates every selected trajectory point; it does not disable CSR. The kick interval is controlled separately by `step` and `Navigator.unit_step`.
 
 - **x_qbin** (`float`): Length or charge binning, with a range between 0 (length) and 1 (charge). Default is `0`.
 - **n_bin** (`int`): Number of bins used for binning. Default is `100`.
 - **m_bin** (`int`): Multiple binning factor with shifted bins. Default is `5`.
 
 - **ip_method** (`int`): Method for smoothing (0: rectangular, 1: triangular, 2: Gaussian). Default is `2` (Gaussian).
-- **sp** (`float`): Smoothing parameter for the Gaussian method. Default is `0.5`.
-- **step_unit** (`int`): Step unit for the CSR kick. If positive, `step` is multiplied by `step_unit`. Default is `0`.
+- **sp** (`float`): Gaussian RMS width divided by the full bin width. The actual width is `max(sp * bin_width, sigma_min)`. Nonpositive values use `0.5`. Default is `0.5`.
+- **step_unit** (`float`): If positive, quantize the longitudinal density-mesh spacing to multiples of this length, in metres. Default is `0` (automatic spacing). This does not change the navigator kick interval.
 
-- **energy** (`float` or `None`): The beam energy in [GeV]. If `None`, assumes `beta = 1` and the trajectory is calculated without the Runge-Kutta method.
+- **energy** (`float` or `None`): Reference energy in GeV, required when calculating the reference trajectory with Runge–Kutta. The CSR kick always uses the finite beam energy `p_array.E`, including when `csr.energy` is `None`.
 
 - **z_csr_start** (`float`): Position of the start element in the trajectory in [m]. Default is `0`.
 - **z0** (`float`): Position in the navigator for the starting point in the track. Default is `0`.
@@ -46,15 +48,22 @@ For more details, see the [Coherent Synchrotron Radiation](../../tutorial/tutori
 - **end_poles** (`bool`): If `True`, magnetic field configuration will be applied (1/4, -3/4, 1, ...). Default is `False`.
 - **rk_traj** (`bool`): If `True`, the trajectory of the reference particle is calculated using the Runge-Kutta method. Default is `False`.
 
-- **debug** (`bool`): If `True`, enables debugging output. Default is `False`.
-- **filter_order** (`int`): The order of the filter for CSR calculations. Default is `10`.
-- **n_mesh** (`int`): Number of mesh points for the CSR wakefield calculations. Default is `345`.
 
 - **pict_debug** (`bool`): If `True`, the trajectory of the reference particle and CSR wakes will be saved for each step in the working folder. Default is `False`.
 
 - **sub_bin** (`SubBinning`): An instance of the SubBinning class for particle binning.
 - **bin_smoth** (`Smoothing`): An instance of the Smoothing class for applying smoothing to the CSR wakefield.
 - **k0_fin_anf** (`K0_fin_anf`): An instance of the K0_fin_anf class for further CSR-related calculations.
+
+### Density reconstruction and validation
+
+All three `ip_method` values reconstruct a longitudinal charge density; none disables filtering. Setting `sigma_min=0` removes only the Gaussian width floor. The automatically chosen Gaussian mesh spacing is approximately one quarter of the smallest Gaussian RMS width.
+
+Overlapping windows share each sub-bin's charge according to the number of windows containing it, including at the bunch boundaries. Gaussian contributions are truncated at approximately five RMS widths and normalized on the mesh to preserve their charge. Rectangular and triangular supports are fully covered by the mesh. A coarse mesh still requires a resolution-convergence check even though its total charge is conserved.
+
+CSR supports unequal particle charges. It requires at least two particles with finite, nonzero longitudinal extent; a degenerate bunch raises `CSRConfigurationError`. Empty arrays and zero-length kicks are no-ops. Positive kick lengths shorter than `traj_step` are applied using the nearest trajectory sample.
+
+The previously unused constructor options `filter_order`, `n_mesh`, and `debug` have been removed. Passing them raises `TypeError`. Use `pict_debug` for wake plots and Python logging for diagnostic messages. `SaferCSR` accepts the same CSR keyword arguments, in addition to its validity-check settings.
 
 ### Methods:
 
@@ -102,12 +111,13 @@ The `CSR` class simulates the Coherent Synchrotron Radiation (CSR) effects on a 
 ## Example Usage
 
 ```python
+import ocelot as ocl
+
 # Create a CSR instance with specified parameters
-csr = CSR(step=1, sigma_min=1e-4, traj_step=0.0002, apply_step=0.0005)
+csr = ocl.CSR(step=1, sigma_min=1e-4, traj_step=0.0002, apply_step=0.0005)
 
-# Prepare the CSR calculations
-csr.prepare(lat)
-
-# Apply the CSR kick to the particle array `p_array` over a step size `delta_s`
-csr.apply(p_array, delta_s=0.01)
+# Attach CSR to a region and track the beam
+navi = ocl.Navigator(lat)
+navi.add_physics_proc(csr, start_csr, stop_csr)
+tws_csr, p_array = ocl.track(lat, p_array, navi)
 ```
