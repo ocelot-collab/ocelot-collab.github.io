@@ -138,7 +138,11 @@ The raw matrix returned by `uni_matrix(...)` is the unrotated quadrupole matrix.
 params.get_rotated_R()
 ```
 
-This means the linear focusing matrix and the transverse roll are kept separate until the transformation is applied.
+The offsets `dx` and `dy` locate the magnetic axis in nominal beam coordinates, in metres. The magnet rolls about that displaced axis. For $d=(d_x,0,d_y,0,0,0)^T$ and the rolled matrix $R$, the linear map is
+
+$$X_{\mathrm{out}} = d + R(X_{\mathrm{in}}-d), \qquad B=(I-R)d.$$
+
+A particle entering parallel to the displaced axis at $X_{\mathrm{in}}=d$ exits at $d$. With `SecondTM`, the same translation acts on the full rolled polynomial $F$ as $d+F(X_{\mathrm{in}}-d)$. Its quadratic terms therefore contribute to both $B$ and $R$.
 
 ## Example of Use
 

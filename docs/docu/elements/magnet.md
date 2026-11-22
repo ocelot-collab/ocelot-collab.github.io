@@ -50,6 +50,26 @@ Return `KickParams` objects for kick-based tracking. These hooks provide the str
 - for dipoles, `tilt` rotates the bending plane
 - for straight magnets such as quadrupoles and sextupoles, `tilt` does not change the reference trajectory
 
+### Mechanical roll errors
+
+`tilt` sets the design orientation in radians. Set `dtilt` at construction or on an existing magnet to roll its field about the longitudinal axis through the displaced entrance. Positive roll follows the right-hand rule about the incoming beam direction. Assigning `dtilt` refreshes both the tracking maps and the first-order optics maps.
+
+For an ordinary straight quadrupole, the field orientation is `tilt + dtilt`, with the magnetic axis still at `(dx, dy)`. In a bend the roll also moves the physical exit and changes its normal. Tracking reports the resulting displacement and momentum on the nominal exit plane. The design survey continues to use `tilt`.
+
+```python
+import ocelot as ocl
+
+bend = ocl.SBend(l=0.4, angle=0.1, dtilt=0.001)
+lat = ocl.MagneticLattice([bend])
+B, R, T = lat.transfer_maps(energy=1.0)
+# Nominal-axis launch gives y ≈ -19.98 µm and py/p0 ≈ -99.83 µrad.
+bend.dtilt = 0.0
+```
+
+Thin `Multipole` kicks use the same transverse frame as the thick straight magnets. The tracker subtracts `dx` and `dy` in beam coordinates, rotates into the magnet axes by `tilt + dtilt`, evaluates the kick polynomial, and transforms back.
+
+At each bend entrance and exit, `SecondTM` translates the full fringe polynomial. The quadratic fringe contributes to the orbit vector `B` and the linear matrix `R`. A transverse translation preserves the quadratic coefficients `T` in that frame.
+
 ## Typical Families Built on `Magnet`
 
 - `Quadrupole`

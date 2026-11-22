@@ -53,7 +53,7 @@ are not generally canonical: element-specific vector-potential terms are not add
 This distinction matters most in bends:
 
 - `RungeKuttaGlobalTM` tracks the zero particle in the fixed field frame, so the reference particle can have non-zero `x` and `px` at the exit.
-- `RungeKuttaOcelotTM` internally tracks a zero reference particle, transports the transverse frame along that reference trajectory, and tracks each particle to its crossing of the exit normal plane.
+- `RungeKuttaOcelotTM` reports coordinates on the normal planes of the selected reference. The reference can follow the native field or the nominal survey.
 
 For a bend, subtracting the reference-particle position is not fully sufficient. The particle directions must also be expressed in the transported exit frame. `RungeKuttaOcelotTM` performs this conversion, advancing momentum and time
 through the field during the plane-crossing calculation. Every slice uses the
@@ -99,12 +99,11 @@ field on design axis: Bx=0.000000e+00 T, By=-6.671281e-03 T, Bz=0.000000e+00 T
 
 In this example `By` is nonzero on the original design axis because the quadrupole center is shifted by `dx`. That nonzero `By` is the dipole-like field component responsible for the horizontal kick.
 
-The two RK modes then answer two different questions:
+### Choosing the orbit reference
 
-- `RungeKuttaGlobalTM` keeps the fixed field frame. The offset appears as a physical orbit kick, like a quadrupole plus a dipole corrector. This is useful when `dx`/`dy` represent a misalignment, or when you want to check the dipole component created by the offset.
-- `RungeKuttaOcelotTM` tracks an internal zero reference particle through the same actual field and returns coordinates relative to that transported reference. In this interpretation, the offset is part of the reference magnet itself. A quadrupole with offset is treated like a combined-function element whose reference trajectory follows the actual field.
+Use `RungeKuttaOcelotTM` with `reference="nominal"` to measure orbit errors on the surveyed beamline. A straight magnet uses the original beam axis. A bend uses the design arc and design tilt. Each slice uses the survey at its own entrance and exit. The particle still sees the configured magnetic field.
 
-This is not a bug. It is a choice of reference. For example, offset or combined-function quadrupoles can be modeled naturally with `RungeKuttaOcelotTM` when the offset is part of the reference trajectory definition. For orbit-error studies where the kick must remain visible relative to the original design orbit, use `RungeKuttaGlobalTM` as a diagnostic or use the existing matrix/kick tracking paths.
+The default, `reference="field"`, follows the reference particle through the native field, including its transverse offsets. Both reference choices account for a mechanical `dtilt` at the physical magnet faces. `RungeKuttaGlobalTM` continues to report coordinates on fixed Cartesian Z planes.
 
 ## Magnetic Field Contract
 
@@ -300,23 +299,20 @@ q_rk.set_tm(RungeKuttaOcelotTM, npoints=1000)
 
 For a bend, use `RungeKuttaOcelotTM` if the result should be compared with OCELOT matrix tracking. Use `RungeKuttaGlobalTM` only when the fixed-frame trajectory itself is the desired output.
 
-For an offset quadrupole, the RK modes intentionally differ:
+For example, this 1 GeV particle enters on the nominal beam axis of a quadrupole displaced horizontally by 1 mm.
 
 ```python
-from copy import deepcopy
-from ocelot.cpbd.elements import Quadrupole
-from ocelot.cpbd.beam import ParticleArray
-from ocelot.cpbd.transformations.runge_kutta import RungeKuttaGlobalTM, RungeKuttaOcelotTM
+import ocelot as ocl
 
-zero_particle = ParticleArray(n=1)
-zero_particle.E = 1.0
-zero_particle.rparticles[:] = 0.0
-
-q = Quadrupole(l=0.4, k1=2.0, dx=1.0e-3, dy=0.0)
-
-# RungeKuttaGlobalTM: offset appears as a kick in the fixed field frame.
-# RungeKuttaOcelotTM: offset is included in the transported reference.
+for reference in ("nominal", "field"):
+    q = ocl.Quadrupole(l=0.4, k1=2.0, dx=0.001, tm=ocl.RungeKuttaOcelotTM,
+                       reference=reference)
+    particle = ocl.Particle(E=1.0)
+    q.tms[0].apply(particle)
+    print(reference, particle.px)
 ```
+
+The nominal reference gives an exit horizontal momentum of about $7.5801 \times 10^{-4}$ in units of the reference momentum. The field reference gives zero to numerical precision because the reference particle itself receives that kick. To select the nominal reference on an existing element, use `q.set_tm(ocl.RungeKuttaOcelotTM, reference="nominal")`.
 
 An equivalent uniform bend is only an approximation to an offset quadrupole,
 whose reference curvature varies along the magnet. A global zero-particle result
