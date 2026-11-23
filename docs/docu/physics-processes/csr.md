@@ -109,6 +109,8 @@ With `Navigator.add_physics_proc(csr, start, stop)`, preparation includes the st
 
 ### Density reconstruction and validation
 
+The density coordinate is distance along the bunch in metres, positive towards its head. Ocelot stores an arrival-time offset $\tau=c\,\Delta t$ at the tracking plane. CSR uses $z=-\beta_0\tau$, with $\beta_0$ from the bunch reference energy. The finite-energy kernel uses the same spatial convention. It evaluates the wake on the charge-deposition mesh and interpolates the energy change back to the particle positions.
+
 All three `ip_method` values reconstruct a longitudinal charge density; none disables filtering. Setting `sigma_min=0` removes only the Gaussian width floor. The automatically chosen Gaussian mesh spacing is approximately one quarter of the smallest Gaussian RMS width.
 
 Overlapping windows share each sub-bin's charge according to the number of windows containing it, including at the bunch boundaries. Gaussian contributions are truncated at approximately five RMS widths and normalized on the mesh to preserve their charge. Rectangular and triangular supports are fully covered by the mesh. A coarse mesh still requires a resolution-convergence check even though its total charge is conserved.

@@ -93,101 +93,44 @@ $$
 
 The transverse blocks are identical in `x` and `y`, which reflects the symmetric RF focusing model used here.
 
-OCELOT defines
+### Transverse focusing at the RF zero crossing
+
+Let $G=v/l$ be the peak gradient and $E_i$ the entrance total energy. Use GV and GeV for an electron, so a slice has peak energy gain $V_{\rm seg}=Gz$. The reference exits with $E_f=E_i+V_{\rm seg}\cos\phi$. In the relativistic, spatially averaged standing-wave model the alternating transverse force gives a focusing strength $[G/(\sqrt{8}E)]^2$. Define
 
 $$
-\gamma_i = \frac{E}{m_e c^2}, \qquad
-\gamma_f = \frac{E + \Delta E}{m_e c^2}, \qquad
-\gamma' = \frac{\gamma_f - \gamma_i}{z}
+q=\frac{V_{\rm seg}\cos\phi}{E_i}, \qquad
+H(q)=\frac{\ln(1+q)}{q}, \quad H(0)=1, \qquad
+\alpha=\frac{V_{\rm seg}}{\sqrt{8}E_i}H(q).
 $$
 
-with
+In either transverse plane the block is
 
 $$
-\Delta E = V_{\mathrm{seg}} \cos \phi
+\begin{aligned}
+r_{11} &= \cos\alpha-\sqrt{2}\cos\phi\sin\alpha, \qquad
+r_{12} = zH(q)\frac{\sin\alpha}{\alpha},\\
+r_{21} &= -\frac{G}{\sqrt{8}E_f}(1+2\cos^2\phi)\sin\alpha, \qquad
+r_{22} = \frac{E_i}{E_f}(\cos\alpha+\sqrt{2}\cos\phi\sin\alpha).
+\end{aligned}
 $$
 
-and
+At $\phi=\pm90^\circ$ the energy stays constant. The resulting matrix solves $x''+\kappa^2 x=0$ with $\kappa=G/(\sqrt{8}E_i)$. For a particle entering parallel to the axis, the exit angle is $-\kappa\sin(\kappa z)x_i$. The unpowered limit gives an ordinary drift. The transverse model assumes relativistic motion. [Rosenzweig and Serafini, Phys. Rev. E 49, 1599 (1994)](https://doi.org/10.1103/PhysRevE.49.1599).
+
+### Longitudinal transport and time of flight
+
+Both cavity types use $\tau=c(t-t_{\rm ref})$ in metres and $\delta=(E_{\rm particle}-E_i)/(p_{i,\rm ref}c)$. Positive $\tau$ means later arrival. For $k=2\pi f/c$ the particle gains $V_{\rm seg}\cos(\phi-k\tau)$ in a slice. The particle energy ramps linearly through the slice at this entrance phase. A slower electron takes longer to traverse it.
+
+Write $\gamma_i=E_i/(m_ec^2)$, $\gamma_f=E_f/(m_ec^2)$ and $P(u)=\sqrt{[\gamma_i+u(\gamma_f-\gamma_i)]^2-1}$ for $0\le u\le1$. Here $P$ is the reference momentum in units of $m_ec$, with $P_i=P(0)$ and $P_f=P(1)$. Set $a=kV_{\rm seg}\sin\phi/(m_ec^2)$. Differentiating the flight time $c\,\Delta t=z\int_0^1du/\beta(u)$ and the RF energy gain gives
 
 $$
-\alpha = \frac{1}{\sqrt{8}\cos \phi} \ln\!\left(\frac{\gamma_f}{\gamma_i}\right)
+\begin{aligned}
+r_{55}&=1-za\int_0^1\frac{u}{P(u)^3}\,du, &
+r_{56}&=-zP_i\int_0^1\frac{1}{P(u)^3}\,du,\\
+r_{65}&=a/P_f, & r_{66}&=P_i/P_f .
+\end{aligned}
 $$
 
-Then the transverse coefficients are
-
-$$
-r_{11} = \cos\alpha - \sqrt{2}\cos\phi \sin\alpha
-$$
-
-$$
-r_{12} =
-\begin{cases}
-\sqrt{8}\dfrac{\gamma_i}{\gamma'} \cos\phi \sin\alpha, & |\gamma'| > 10^{-10} \\
-z, & |\gamma'| \le 10^{-10}
-\end{cases}
-$$
-
-$$
-r_{21} =
--\frac{\gamma'}{\gamma_f}
-\left(
-\frac{\cos\phi}{\sqrt{2}} + \frac{1}{\sqrt{8}\cos\phi}
-\right)\sin\alpha
-$$
-
-$$
-r_{22} = \frac{\gamma_i}{\gamma_f}
-\left(
-\cos\alpha + \sqrt{2}\cos\phi \sin\alpha
-\right)
-$$
-
-For the longitudinal block, OCELOT computes
-
-$$
-r_{66} = \frac{\gamma_i}{\gamma_f}\frac{\beta_i}{\beta_f}
-$$
-
-$$
-r_{65} = \frac{k \sin\phi \, V_{\mathrm{seg}}}{\gamma_f \beta_f m_e c^2}
-$$
-
-$$
-r_{56} = -\frac{z}{\gamma_f^2 \gamma_i \beta_f}
-\frac{\gamma_f + \gamma_i}{\beta_f + \beta_i}
-$$
-
-with
-
-$$
-k = \frac{2\pi f}{c}
-$$
-
-and
-
-$$
-r_{55} = 1 + r_{55}^{\mathrm{cor}}
-$$
-
-In the general RF case, the code uses
-
-$$
-r_{55}^{\mathrm{cor}} =
-\frac{k z \beta_i V_{\mathrm{seg}}}{m_e c^2}\sin\phi \,
-\frac{\gamma_i \gamma_f (\beta_i \beta_f - 1) + 1}
-{\beta_f \gamma_f (\gamma_i - \gamma_f)^2}
-$$
-
-At zero crossing, where the code detects both vanishing energy gain and $|\cos\phi| \ll 1$, it switches to the analytic limit
-
-$$
-r_{55}^{\mathrm{cor}} =
--\frac{k z V_{\mathrm{seg}}}{2 m_e c^2 \gamma_i^3 \beta_i^2}
-$$
-
-The longitudinal coefficients are implemented in `ocelot.cpbd.rf_maps` and shared by `Cavity` and `TWCavity`.
-
-If `v = 0`, the code falls back to the drift-like `uni_matrix(...)` result.
+At zero crossing, $r_{55}=1-za/(2P_i^3)$ and $r_{56}=-z/P_i^2$. Reversing the RF slope reverses $r_{65}$ and the correction to $r_{55}$. OCELOT evaluates these expressions using endpoint momenta. Active tracking applies the full sinusoidal energy gain and carries the arrival-time expansion through quadratic order in entrance $\tau$ and $\delta$.
 
 ## Coupler Entrance and Exit Maps
 
@@ -299,13 +242,13 @@ ratio. Twiss propagation removes the damping measured from the transverse map,
 so its beta and alpha functions remain consistent with particle tracking even
 when momentum and energy ratios differ appreciably.
 
-The structure uses a uniform gradient and fixed reference phase, without
-phase slippage or a transverse RF force in the body. The shared longitudinal
-RF approximation retains the standing-wave model's limitations, including
-finite-beta matrix/tracking differences and sensitivity to slicing at low
-energy. The improved transverse momentum map does not remove those limits.
-To slice a cavity during `track`, attach a physics process across it;
-changing `Navigator.unit_step` alone does not subdivide elements.
+The body calculation conserves transverse momentum along a uniform energy ramp.
+The entrance and exit lenses use the relativistic thin-edge approximation.
+Both RF families evaluate the particle phase at each slice entrance. Slicing
+can therefore affect longitudinal tracking when the velocity varies appreciably
+inside the structure. Low-energy injector applications that require continuous
+RF phase slip need a longitudinal field model. A physics process spanning the
+cavity can request intermediate steps during `track`.
 
 ## Example of Use
 
