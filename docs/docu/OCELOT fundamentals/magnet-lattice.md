@@ -266,3 +266,41 @@ Calculates the periodic Twiss parameters for the lattice using transfer maps.
 
 #### Returns:
 - The periodic Twiss parameters.
+
+## Random magnet alignment errors
+
+`errors_seed` updates the lattice in place and returns one record per sequence
+position. Supply the exact element classes to seed. The `offset` value is the
+Gaussian sigma in metres for each of two independent draws, `dx` and `dy`.
+The `dtilt` value is the sigma in radians for mechanical roll. Draws are
+truncated at two sigma. A zero sigma sets that component to zero. Other
+families retain their alignment.
+
+```python
+import ocelot as ocl
+from ocelot.cpbd.errors import errors_seed
+
+q1 = ocl.Quadrupole(l=0.2, k1=1.0, eid="Q")
+q2 = ocl.Quadrupole(l=0.2, k1=1.0, eid="Q")
+lat = ocl.MagneticLattice([q1, ocl.Marker(), q2])
+rms = {ocl.Quadrupole: {"offset": 100e-6, "dtilt": 0.0}}
+lat, records = errors_seed(lat, rms, shared_groups=[(0, 2)])
+assert records[0] == records[2]
+assert records[1] is None
+```
+
+Here the two quadrupoles represent slices of one magnet. Omit `shared_groups`
+to draw independently for each occurrence. Each record contains the absolute
+`dx`, `dy`, and `dtilt` for that position. Look it up by zero-based sequence
+index, including when several elements have the same ID. If a reused element
+object needs different alignments, Ocelot copies it for those occurrences.
+Subsequent strength changes on one copy affect only positions using that copy.
+
+Use `apply_alignment_errors(other_lattice, records)` from `ocelot.cpbd.errors`
+to replay the realization on a lattice with the same sequence order. A
+`None` entry preserves the receiving element's alignment.
+
+For MPI tracking, pass either the family configuration or the realized records
+as `errors` to `track_nturns_mpi` on rank zero. Workers may leave `errors=None`.
+When using `nsuperperiods`, supply one record per position in the expanded
+lattice. Slice-group indices also refer to that expanded sequence.

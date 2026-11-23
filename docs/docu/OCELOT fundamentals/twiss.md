@@ -145,3 +145,55 @@ Optimization code that deliberately explores unstable candidates can catch the
 exception and convert it to a penalty. Use
 `lattice.periodic_twiss(tws=seed)` when only the periodic initial `Twiss`
 object, rather than its propagation through the lattice, is required.
+
+### Optics about a tracked orbit
+
+Use `twiss(..., reference_orbit=particle)` to transport a reference particle
+through the active tracking maps and calculate optics for small deviations
+about that trajectory. A zero launch still responds to upstream steering. A
+sextupole then contributes focusing according to the separation between the
+orbit and the magnet axis. Choose `SecondTM`, `KickTM`, or another nonlinear
+model for elements whose feed-down you want to include. An active
+`TransferMap` has a constant Jacobian.
+
+```python
+import ocelot as ocl
+
+qf = ocl.Quadrupole(l=0.25, k1=1.8, dx=3e-4)
+qd = ocl.Quadrupole(l=0.25, k1=-1.7)
+sext = ocl.Sextupole(l=0.15, k2=40.0)
+drift = ocl.Drift(l=0.7)
+ring = ocl.MagneticLattice([qf, drift, sext, qd, drift],
+                           method={ocl.Sextupole: ocl.KickTM})
+
+seed = ocl.Twiss(E=1.0, beta_x=3.0, beta_y=2.0)
+line_optics = ocl.twiss(ring, seed, reference_orbit=ocl.Particle(x=1e-3))
+ring_optics = ocl.periodic_twiss(ring, seed, reference_orbit="closed")
+entrance, exit = ring_optics[0], ring_optics[-1]
+print(entrance.x, exit.x, entrance.beta_x, exit.beta_x)
+```
+
+Each Twiss sample carries the reference coordinates in `x, xp, y, yp, tau, p`
+and the design reference energy in `E`. The particle's `px` and `py` map to
+`xp` and `yp`. Specify the reference energy on the particle or the Twiss seed.
+If both specify a nonzero energy, the values must agree. Beamline dispersion
+is the transverse derivative along an entrance momentum perturbation,
+normalized to the resulting local relative momentum deviation.
+
+In a fixed-momentum ring, the solver finds a transverse orbit that repeats
+after one turn at the chosen entrance `tau` and `p`. Use a `Particle` in
+place of `"closed"` to supply these values and a transverse starting guess.
+Longitudinal path length may accumulate over a turn. Rings requiring synchronous
+six-dimensional RF closure lie outside this calculation.
+
+The one-turn Jacobian determines the two transverse normal modes. For coupled
+motion, `beta_x, alpha_x, beta_y, alpha_y` describe the projected ellipses,
+and `mux, muy` follow the horizontal-like and vertical-like modes. Supply
+`emit_x, emit_y` as the entrance mode emittances, or omit both to use equal
+weights for optics alone. The solver raises `UnstableLatticeError` if the
+map lacks two stable oscillatory modes. A truncated quadratic map linearized
+off axis can have a small area error. The returned emittances follow that map.
+
+`nPoints`, `return_df`, and `attach2elem` work as in the design workflow.
+For the periodic entrance optics alone use
+`ring.periodic_twiss(seed, reference_orbit="closed")`.
