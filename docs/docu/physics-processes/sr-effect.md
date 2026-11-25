@@ -8,6 +8,28 @@ description: Energy loss and quantum diffusion when tracking electrons through u
 
 `SpontanRadEffects` models the mean energy lost to spontaneous radiation and the energy spread produced by fluctuations in photon emission. It applies a Gaussian energy kick to each electron macroparticle using the particle's energy at the start of each radiation step. The model assumes ultrarelativistic electrons and collinear recoil.
 
+## Choosing the settings
+
+For a planar undulator, supply `K` and `lperiod`. For a circular helical undulator, also set `type="helical"`. For a dipole, use `type="dipole"` and supply `radius`. The default settings include both mean energy loss and quantum diffusion.
+
+```text
+SpontanRadEffects(K=0.0, lperiod=0.0, type="planar", *, energy_loss=True,
+                  quant_diff=True, filling_coeff=1.0, radius=np.inf, step=1)
+```
+
+The `*` in the signature means that the remaining options are passed by name.
+
+| Parameter | How to use it |
+| --- | --- |
+| `K` | Dimensionless peak undulator deflection parameter. For a circular helix use the peak of either transverse component. Either sign gives the same radiation. Zero switches off undulator radiation. |
+| `lperiod` | Undulator period in metres. A 40 mm period is `lperiod=0.04`. Supply a positive value for a nonzero `K`. |
+| `type` | Choose `"planar"` (default), `"helical"`, or `"dipole"` to select the magnetic geometry. |
+| `energy_loss` | Subtract the mean radiated energy from each particle. Set `energy_loss=False` with `quant_diff=True` to study the random broadening alone. |
+| `quant_diff` | Give each particle an independent random energy kick to model fluctuations in photon emission. Set `quant_diff=False` with `energy_loss=True` to study deterministic energy loss alone. |
+| `filling_coeff` | Fraction of the tracked interval occupied by magnetic field, from 0 to 1. Use `1.0` when tracking just the magnet. If a single process averages a 5 m magnet over a 6 m cell including its drift, use `5/6`. |
+| `radius` | Dipole bending radius in metres at the reference momentum, for example `radius=bend.l / bend.angle` for a nonzero bend angle. Either sign is valid. The default `np.inf` represents a straight trajectory and gives zero dipole radiation. |
+| `step` | Number of Navigator unit steps between kicks. The default `step=1` applies a kick every unit step. With `navi.unit_step=0.1` m and `step=2`, the nominal kick spacing is 0.2 m. |
+
 ## Tracking example
 
 Use a separate process for each magnet or region with uniform settings. The navigator applies a process from the entrance of its first element to the entrance of its last element. Here the dipole entrance marks the end of the undulator, and a marker marks the end of the dipole.
@@ -31,15 +53,19 @@ beam = ocl.generate_parray(energy=17.22, nparticles=1000)
 _, beam = ocl.track(lat, beam, navi)
 ```
 
-| Parameter | Meaning |
-| --- | --- |
-| `type` | `"planar"` (default), `"helical"`, or `"dipole"`. |
-| `K` | Peak undulator deflection parameter. For a planar sinusoidal field use the peak of the oscillating component. For a circular helix use the peak of either component. Both signs give the same radiation rates. |
-| `lperiod` | Undulator magnetic period in metres. Supply a positive period for an active undulator. |
-| `radius` | Dipole bending radius in metres at the reference momentum. Either bend sign gives the same radiation rates. Infinite radius represents a straight trajectory. |
-| `energy_loss`, `quant_diff` | Enable the mean loss and stochastic excitation independently. Both default to `True`. |
-| `filling_coeff` | Fraction of the tracked length occupied by the magnetic field, from 0 to 1. Use the default of 1 when the process covers only the magnetic length. |
-| `step` | Radiation step in units of `Navigator.unit_step`. The default is 1. |
+### Dipole example with `K=0`
+
+In `type="dipole"` mode, `K` and `lperiod` are ignored. Both can be omitted or set to zero. Set `radius=bend.l / bend.angle` for a finite, nonzero bend angle. This supplies the reference bending radius that determines the radiation strength.
+
+The demo tracks a monoenergetic 10 GeV bunch through a 1 m dipole with a 100 m radius, with a drift on each side. The mean energy loss grows linearly with distance inside the bend and the induced rms spread grows with its square root. Both level off in the exit drift. At the bend exit, the predicted loss is 14.08 keV and the predicted rms spread is 20.33 keV.
+
+![Tracked mean energy loss and rms energy spread compared with uniform-dipole theory along the beamline.](/img/phys_proc/dipole_spontaneous_radiation.png)
+
+Run the demo from the Ocelot repository root.
+
+```bash
+python -m demos.ebeam.dipole_spontaneous_radiation
+```
 
 ## Energy loss and diffusion per metre
 
