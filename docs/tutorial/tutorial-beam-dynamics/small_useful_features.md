@@ -466,13 +466,10 @@ parray_copied = cb.parray
 
 *This notebook was created as a response to an open [issue](https://github.com/ocelot-collab/ocelot/issues/142) on GitHub, October 2022*
 
-
 ```python
-# import modules
-from ocelot import *
-from ocelot.gui.accelerator import *
-from ocelot.utils import *
 import copy
+
+import matplotlib.pyplot as plt
 ```
 
 I reuse some part of the ["Tutorial N9. Simple accelerator based THz source"](https://nbviewer.org/github/ocelot-collab/ocelot/blob/master/demos/ipython_tutorials/9_thz_source.ipynb) but remove undulator, simplified cavities and added additional cavity and new bunch compressor. 
@@ -481,8 +478,13 @@ Note the Twiss parameters are not optimize and we are not interested in transver
 
 ### Lattice
 
-
 ```python
+import numpy as np
+from ocelot.common.globals import m_e_GeV
+from ocelot.cpbd.beam.core import Twiss
+from ocelot.cpbd.beam.generator import generate_parray
+from ocelot.gui.accelerator import show_e_beam
+
 Egun = 0.005
 gamma = Egun/m_e_GeV
 beta = np.sqrt(1 - gamma**-2)
@@ -496,26 +498,29 @@ tws0.alpha_x = 10.955
 tws0.alpha_y = 10.955
 tws0.E = Egun
 
+np.random.seed(42)
 parray_init = generate_parray(sigma_tau=0.001, sigma_p=1e-3, charge=250e-12,
                               chirp=0, tws=tws0)
 show_e_beam(parray_init)
 print("beam energy after the gun: ", parray_init.E)
 ```
-```python
-    [INFO    ] [0mTwiss parameters have priority. sigma_{x, px, y, py} will be redefined[0m
 
-
-    beam energy after the gun:  0.005
+```text
+beam energy after the gun:  0.005
 ```
 
-
-    
-![png](/img/small_useful_features_files/small_useful_features_39_2.png)
-    
-
-
+![Electron bunch at the gun exit.](/img/small_useful_features_files/small_useful_features_39_2.png)
 
 ```python
+import numpy as np
+from ocelot.common.globals import m_e_GeV
+from ocelot.cpbd.beam.core import Twiss
+from ocelot.cpbd.elements import Cavity, Drift, Marker, Quadrupole, SBend
+from ocelot.cpbd.magnetic_lattice import MagneticLattice
+from ocelot.cpbd.optics import twiss
+from ocelot.cpbd.transformations import SecondTM
+from ocelot.gui.accelerator import plot_opt_func
+
 Egun = 0.005
 gamma = Egun/m_e_GeV
 beta = np.sqrt(1 - gamma**-2)
@@ -587,63 +592,60 @@ cell = (D0, c1, D2, q1, D3, q2, D4, c13, D6, q3,
         D14, b4, D11, q12, D3, q11,D13, c2, m_l1_end, D11, q14, D3, q13,
         D13, b1, D14, b2, D15, b3,D14, b4, )
 
-lat = MagneticLattice(cell)
+lat = MagneticLattice(cell, method={"global": SecondTM})
 
 tws = twiss(lat, tws0)
 plot_opt_func(lat, tws, top_plot=["Dy"], legend=False, fig_name=100)
 plt.show()
 ```
 
-
-    
-![png](/img/small_useful_features_files/small_useful_features_40_0.png)
-    
-
+![Design optics through both accelerating sections.](/img/small_useful_features_files/small_useful_features_40_0.png)
 
 ### Track beam without any errors in the RF system
 
-
 ```python
+from ocelot.cpbd.navi import Navigator
+from ocelot.cpbd.track import track
+from ocelot.gui.accelerator import show_e_beam
+
 parray = copy.deepcopy(parray_init)
 #cb = CopyBeam()
 
 navi = Navigator(lat)
 #navi.add_physics_proc(cb, m_i1_end,m_i1_end)
-tws_track, parray = track(lat, parray, navi)
+tws_track, parray = track(lat, parray, navi, print_progress=False)
 show_e_beam(parray, nfig=201)
 plt.show()
 print(parray)
 ```
-```python
-    z = 55.299268967416005 / 55.29926896741601. Applied: 
+
+![Bunch after tracking with nominal RF settings.](/img/small_useful_features_files/small_useful_features_42_1.png)
+
+```text
+ParticleArray:
+Ref. energy : 0.7 GeV
+Ave. energy : 0.7001 GeV
+std(x)      : 0.077 mm
+std(px)     : 0.008 mrad
+std(y)      : 0.084 mm
+std(py)     : 0.006 mrad
+std(p)      : 0.0074
+std(tau)    : 0.055 mm
+Charge      : 0.25 nC
+s pos       : 55.29926896741601 m
+n particles : 200000
 ```
-
-    
-![png](/img/small_useful_features_files/small_useful_features_42_1.png)
-    
-
-```python
-    ParticleArray: 
-    Ref. energy : 0.7 GeV 
-    Ave. energy : 0.7 GeV 
-    std(x)      : 0.076 mm
-    std(px)     : 0.008 mrad
-    std(y)      : 0.084 mm
-    std(py)     : 0.006 mrad
-    std(p)      : 0.0075
-    std(tau)    : 0.056 mm
-    Charge      : 0.25 nC 
-    s pos       : 55.29926896741601 m 
-    n particles : 200000
-``` 
-
 
 ### Introduce errors in the RF system
 let's suppose we have errors in phase 0.1 deg in all cavities. 
-And we track the beam without any modifications in the lattice. However we will have a look on the beam energy after injector and last accelerator. In ideal machine the energies should be 130 MeV and 700 MeV. 
-
+And we track the beam without any modifications in the lattice. However we will have a look on the beam energy after injector and last accelerator. In ideal machine the energies should be 130 MeV and 700 MeV.
 
 ```python
+from ocelot.cpbd.navi import Navigator
+from ocelot.cpbd.physics_proc import CopyBeam
+from ocelot.cpbd.track import track
+from ocelot.gui.accelerator import show_e_beam
+
 c1.phi = 24.625 + 0.1
 c13.phi = 188.68 - 0.1
 c2.phi = 30 + 0.1
@@ -658,41 +660,32 @@ cb2 = CopyBeam()
 navi.add_physics_proc(cb1, m_i1_end, m_i1_end)
 navi.add_physics_proc(cb2, m_l1_end, m_l1_end)
 
-tws_track, parray = track(lat, parray, navi)
+tws_track, parray = track(lat, parray, navi, print_progress=False)
 show_e_beam(parray, nfig=201)
 plt.show()
-print(f"beam energy after third harmonic: {cb1.parray.E}")
-print(f"beam energy after the last cavity: {cb2.parray.E}")
-```
-```python
-    z = 55.299268967416005 / 55.29926896741601. Applied: opyBeam
+print(f"Reference energy at I1 end [GeV]: {cb1.parray.E}")
+print(f"Reference energy at L1 end [GeV]: {cb2.parray.E}")
 ```
 
-    
-![png](/img/small_useful_features_files/small_useful_features_44_1.png)
-    
+![Bunch after tracking with RF phase errors and the cavity-exit reference energies.](/img/small_useful_features_files/small_useful_features_44_1.png)
 
-```python
-    beam energy after third harmonic: 0.12989482081125267
-    beam energy after the last cavity: 0.6993195831447575
+```text
+Reference energy at I1 end [GeV]: 0.12989482081125267
+Reference energy at L1 end [GeV]: 0.6993195831447575
 ```
 
-First, we can clearly see that the amplitude of the beam current has changed, which is not surprising. 
-And secondly, that the beam gains slightly different energy in the two accelerator stages.
-The property ```E``` in object ```ParticleArray``` is resposible for the calculation of the beam reference energy. 
-
-In OCELOT there is no reference energy for the magnets. This means that the magnets will now "act" as if they were instantly tuned to the new reference energy. And this is not how it happens in real accelerator.
-
-To overcome this a new Physics Process ```LatticeEnergyProfile``` was introduced.
-
-
+The perturbed RF phases change the bunch energy and the current profile. The printed `ParticleArray.E` is the reference energy. A downstream quadrupole with a fixed numerical `k1` represents a gradient proportional to that reference rigidity.
 
 ### Define energy profile
 
-The ```LatticeEnergyProfile``` class has an attribute which is a reference energy ```Eref```. The object just shift 6th coordinate in a ParticleArray according to a new reference energy. 
-
+At each marker, `LatticeEnergyProfile` resets the reference to the design energy used by the magnets downstream. Each particle keeps its own energy, including the upstream RF error, and its physical transverse momenta. Place a marker immediately before the first magnet that uses each new design rigidity. In this example the two resets take effect at I1 end and L1 end.
 
 ```python
+from ocelot.cpbd.navi import Navigator
+from ocelot.cpbd.physics_proc import CopyBeam
+from ocelot.cpbd.track import track
+from ocelot.gui.accelerator import show_e_beam
+
 from ocelot.cpbd.physics_proc import LatticeEnergyProfile
 
 navi = Navigator(lat)
@@ -708,29 +701,24 @@ navi.add_physics_proc(cb2, m_l1_end, m_l1_end)
 
 
 parray = copy.deepcopy(parray_init)
-tws_track, parray = track(lat, parray, navi)
+tws_track, parray = track(lat, parray, navi, print_progress=False)
 show_e_beam(parray, nfig=201)
 plt.show()
-print(f"beam energy after third harmonic: {cb1.parray.E}")
-print(f"beam energy after the last cavity: {cb2.parray.E}")
-```
-```python
-    z = 55.299268967416005 / 55.29926896741601. Applied: atticeEnergyProfile, CopyBeam
+print(f"Reference energy at I1 end [GeV]: {cb1.parray.E}")
+print(f"Reference energy at L1 end [GeV]: {cb2.parray.E}")
 ```
 
-    
-![png](/img/small_useful_features_files/small_useful_features_47_1.png)
-    
+![Bunch with the same RF phase errors and the design references restored at the section boundaries.](/img/small_useful_features_files/small_useful_features_47_1.png)
 
-```python
-    beam energy after third harmonic: 0.13
-    beam energy after the last cavity: 0.7
+```text
+Reference energy at I1 end [GeV]: 0.13
+Reference energy at L1 end [GeV]: 0.7
 ```
 
-As a result we see that the beam energy after accelerations are again 130 MeV and 700 MeV. And amplitude of the beam current is again different.
+The printed reference energies are now 130 and 700 MeV. The particles still carry their RF-induced energy errors relative to those references. The second-order maps include the leading energy dependence of the downstream focusing.
 
 ### Simple test
-This procedure should not change the mean energy of the beam. Let's check.
+Check particle-by-particle conservation of total energy and transverse momentum at the reset.
 
 The 6th coordinate is 
 $$
@@ -745,51 +733,24 @@ $$
 E = p  p_0 c + E_0
 $$
 
+```python
+from ocelot.cpbd.beam.generator import generate_parray
 
-```python
 parray_test = generate_parray(energy=0.5)
-p0c = np.sqrt(parray_test.E**2 - m_e_GeV**2)
-Emean0 = np.mean(parray_test.p()*p0c + parray_test.E)
-print(Emean0)
-```
-```python
-    0.49999583531188
+energy_before = parray_test.energies
+transverse_before = parray_test.p0c * parray_test.rparticles[[1, 3]]
 ```
 
 let's change the reference energy
 
-
 ```python
-e_profile_test = LatticeEnergyProfile(Eref = 0.505)
+e_profile_test = LatticeEnergyProfile(Eref=0.505)
 e_profile_test.apply(parray_test)
-print(parray_test)
-```
-```python
-    ParticleArray: 
-    Ref. energy : 0.505 GeV 
-    Ave. energy : 0.5 GeV 
-    std(x)      : 0.1 mm
-    std(px)     : 0.02 mrad
-    std(y)      : 0.1 mm
-    std(py)     : 0.02 mrad
-    std(p)      : 0.0099
-    std(tau)    : 1.001 mm
-    Charge      : 5.0 nC 
-    s pos       : 0.0 m 
-    n particles : 200000
-    
 ```
 
-
 ```python
-p0c = np.sqrt(parray_test.E**2 - m_e_GeV**2)
-Emean1 = np.mean(parray_test.p()*p0c + parray_test.E )
-print(Emean1)
-print(Emean0 == Emean1)
-```
-```python
-    0.49999583531188
-    True
+np.testing.assert_allclose(parray_test.energies, energy_before)
+np.testing.assert_allclose(parray_test.p0c * parray_test.rparticles[[1, 3]], transverse_before)
 ```
 
 ## Get Twiss parameters from the beam slice 
