@@ -10,16 +10,12 @@ title: 5. SASE estimation and imitation
 
 
 ```python
+import matplotlib.pyplot as plt
+from ocelot.common.ocelog import ocelog
+
 %matplotlib inline 
 import numpy as np
 import logging
-
-import ocelot
-from ocelot import *
-from ocelot.cpbd.beam import *
-from ocelot.rad.fel_estimator import *
-from ocelot.gui.beam_plot import *
-from ocelot.gui.dfl_plot import *
 
 #ocelog.setLevel(logging.ERROR)
 #ocelog.setLevel(logging.DEBUG)
@@ -27,7 +23,7 @@ ocelog.setLevel(logging.INFO)
 plt.clf()
 #%matplotlib notebook
 ```
-```python
+```text
     initializing ocelot...
     <Figure size 640x480 with 0 Axes>
 ```
@@ -36,21 +32,23 @@ plt.clf()
 1. [SASE estimator](#estimator)
 2. [SASE imitator](#imitator)
 
-<a id='estimatir'></a>
+<a id='estimator'></a>
 ## SASE estimator
-Knowing the electron beam parameters and the magnetic lattice one can estimate the average SASE power at saturation
-As the electron beam is typically much longer than the cooperation length, one can slice it into regions that would never interact with each other and estimate power growth in each of those regions with MXie (default) [M. Xie, “Exact and variational solutions of 3D eigenmodes in high gain FELs,” Nucl. Instruments Methods Phys. Res. Sect. A Accel. Spectrometers, Detect. Assoc. Equip., vol. 445, no. 1–3, pp. 59–66, 2000](https://dx.doi.org/10.1016/S0168-9002(00)00114-5) or SSY (assumes optimum beta in each slice) [E. L. Saldin, E. A. Schneidmiller, and M. V. Yurkov, “Design formulas for short-wavelength FELs,” Opt. Commun., vol. 235, no. 4–6, pp. 415–420, May 2004](https://dx.doi.org/10.1016/j.optcom.2004.02.071) estimations
+The estimator uses electron slice parameters to estimate gain and average saturation power. Treating the slices independently approximates a bunch that varies slowly over a cooperation length. The example uses `beamlat2fel` to smooth the beam and calculate effective beta functions from the lattice. In the reviewed development implementation its final gain calculation uses the planar Ming Xie model. For an explicit model or polarization, pass the slice parameters to `beam2fel(beam, lu, K_peak, iwityp=..., method=...)`. Use `method="ssy_opt"` for the optimum-beta approximation. [Ming Xie (2000)](https://doi.org/10.1016/S0168-9002(00)00114-5) · [Saldin, Schneidmiller and Yurkov (2004)](https://doi.org/10.1016/j.optcom.2004.02.071)
 
 First, let us generate the beam and lattice objects
 
 
 ```python
+from ocelot.cpbd.beam import generate_beam
+from ocelot.gui.beam_plot import plot_beam
+
 beam = generate_beam(E=14.0, dE=4e-3, I=5000, l_beam=10e-6, emit_n=0.8e-6, beta=40, l_window=30e-6, shape='gaussian', chirp=0.0001)
 plot_beam(beam, figsize=2)
 ```
-```python
-    [INFO    ] [0mgenerating electron beam distribution[0m
-    [INFO    ] : [0mplotting beam[0m
+```text
+    [INFO    ] generating electron beam distribution
+    [INFO    ] : plotting beam
 ```
 
 
@@ -61,6 +59,9 @@ plot_beam(beam, figsize=2)
 
 
 ```python
+from ocelot.utils.xfel_utils import create_fel_lattice, prepare_el_optics
+from ocelot.gui.accelerator import plot_opt_func
+
 #lat_pkg = create_fel_beamline('EuXFEL_SASE1')
 lat_pkg = create_fel_lattice(
                     und_N = 35,
@@ -91,14 +92,16 @@ There are several ways to estimate SASE power growth
 
 
 ```python
+from ocelot.rad.fel_estimator import beamlat2fel
+
 #fel = beam2fel(beam, lu=0.04, K_peak=3, iwityp=0)
 fel = beamlat2fel(beam, lat, smear_m=None, method='mxie', qf=0) #slower, propagates the beam through the magnettic lattice to estimate average beta of poorly matched slices
 #fel = parraylat2fel(parray, lat, step=1e-7) # would convert parray to beam and execute beamlat2fel
 print('zsat = {:.2f}'.format(fel.z_sat_min))
 print('E_pulse_sat = {:.2f} uJ'.format(fel.E() * 1e6))
 ```
-```python
-    [INFO    ] [0mestimating fel from beam and lat[0m
+```text
+    [INFO    ] estimating fel from beam and lat
 
 
     zsat = 79.94
@@ -109,6 +112,11 @@ Results can be plotted using the following functions
 
 
 ```python
+from ocelot.gui.beam_plot import (
+    plot_estimator_energy_evo, plot_estimator_power_evo, plot_estimator_power_z,
+    plot_estimator_spectrogram, plot_estimator_spectrum,
+)
+
 #fel.log('print')
 plot_estimator_power_z(fel, und_duty_factor=5/6.08)
 plot_estimator_spectrogram(fel)
@@ -158,12 +166,14 @@ plot_estimator_energy_evo(fel, und_duty_factor=5/6.08)
 
 
 ```python
+from ocelot.common.globals import speed_of_light
+
 np.trapezoid(fel.P_sn, fel.s / speed_of_light)
 ```
 
 
 
-```python
+```text
     1.8487665968771016e-10
 ```
 
@@ -176,6 +186,9 @@ The `imitate_sase_dfl` function will yield `RadiationField` object, based on `ge
 
 
 ```python
+from ocelot.common.globals import h_eV_s, speed_of_light
+from ocelot.optics.new_wave import imitate_sase_dfl
+
 help(imitate_sase_dfl)
 
 E_pohoton = 16000 #central photon energy [eV]
@@ -195,10 +208,10 @@ kwargs={'xlamds':(h_eV_s * speed_of_light / E_pohoton), #[m] - central wavelengt
         }
 dfl = imitate_sase_dfl(**kwargs);
 ```
-```python
-    [INFO    ] [0mimitating SASE radiation[0m
-    [INFO    ] : [0mgenerating radiation field of shape (nz,ny,nx): (101, 101, 300)[0m
-    [INFO    ] : [0mgenerating 1d radiation field imitating SASE[0m
+```text
+    [INFO    ] imitating SASE radiation
+    [INFO    ] : generating radiation field of shape (nz,ny,nx): (101, 101, 300)
+    [INFO    ] : generating 1d radiation field imitating SASE
 
 
     Help on function imitate_sase_dfl in module ocelot.optics.wave:
@@ -211,17 +224,19 @@ dfl = imitate_sase_dfl(**kwargs);
         **kwargs identical to generate_dfl()
         
         returns RadiationField object
-``` 
+```
 
 
 
 ```python
+from ocelot.gui.dfl_plot import plot_dfl
+
 plot_dfl(dfl, domains = 'st', figsize=2)
 plot_dfl(dfl, domains = 'sf', figsize=2)
 ```
-```python
-    [INFO    ] : [0mplotting radiation field (dfl)[0m
-    [INFO    ] : [0m: domains=st[0m
+```text
+    [INFO    ] : plotting radiation field (dfl)
+    [INFO    ] : : domains=st
 ```
 
 
@@ -229,9 +244,9 @@ plot_dfl(dfl, domains = 'sf', figsize=2)
 ![png](/img/pfs_5_SASE_Estimator_and_Imitator_files/pfs_5_SASE_Estimator_and_Imitator_14_1.png)
     
 
-```python
-    [INFO    ] : [0mplotting radiation field (dfl)[0m
-    [INFO    ] : [0m: domains=sf[0m
+```text
+    [INFO    ] : plotting radiation field (dfl)
+    [INFO    ] : : domains=sf
 ```
 
 
@@ -245,12 +260,15 @@ extensively discussed in https://journals.iucr.org/s/issues/2021/01/00/co5148/
 
 
 ```python
+from ocelot.gui.dfl_plot import plot_wigner
+from ocelot.optics.wave import dfl2wig
+
 plot_wigner(dfl2wig(dfl, pad=2))
 ```
-```python
-    [INFO    ] [0mcalculating Wigner distribution from dfl (on-axis fillament)[0m
-    [INFO    ] : [0mevaluating wigner distribution from 1 event(s)[0m
-    [INFO    ] : : [0mplotting Wigner distribution[0m
+```text
+    [INFO    ] calculating Wigner distribution from dfl (on-axis fillament)
+    [INFO    ] : evaluating wigner distribution from 1 event(s)
+    [INFO    ] : : plotting Wigner distribution
 ```
 
 

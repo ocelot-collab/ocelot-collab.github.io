@@ -88,10 +88,10 @@ QF = Quadrupole(l=0.25, k1=1)
 QD = Quadrupole(l=0.25, k1=-1)
 
 M1 = Marker()
-cell = (M1, QF, D, U, D, QD, QD, D, U, D, QF)
+cell = (QF, D, U, D, QD, QD, D, U, D, QF)
 
 # suppose we have 5 cells or 10 undulators
-fodo = cell*5
+fodo = (M1,) + cell * 5  # One entrance marker for the matching targets.
 ```
 
 ### Periodic solution for FODO lattice
@@ -130,7 +130,7 @@ plt.show()
 
 ### Matching
 
-In Ocelot there is a new matching module called [Matcher](https://www.ocelot-collab.com/docs/docu/OCELOT%20fundamentals/matcher), which is available from version 26.03 and is currently in the dev branch. We will perform matching using this new class. The old version of this tutorial using `match()` is available [here](https://github.com/ocelot-collab/ocelot/blob/dev/demos/ipython_tutorials/7_lattice_design_legacy.ipynb).
+This example uses `MatchProblem` to vary both quadrupole strengths and target the beta functions at the entrance marker. See the [Matcher reference](https://www.ocelot-collab.com/docs/docu/OCELOT%20fundamentals/matcher). The old version of this tutorial using `match()` is available [here](https://github.com/ocelot-collab/ocelot/blob/dev/demos/ipython_tutorials/7_lattice_design_legacy.ipynb).
 
 
 ```python

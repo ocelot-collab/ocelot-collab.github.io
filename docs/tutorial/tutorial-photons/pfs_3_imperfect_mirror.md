@@ -12,16 +12,9 @@ In this tutorial we will illustrate generation of imperfect surface and reflecti
 
 
 ```python
-from ocelot.optics.wave import * 
-from ocelot.gui.dfl_plot import *
-
-# setup logger level (it is not necessary)
-from ocelot.optics.wave import _logger
-import logging
-_logger.setLevel(logging.ERROR)
-
-from ocelot.gui.dfl_plot import _logger
-_logger.setLevel(logging.ERROR)
+import numpy as np
+from ocelot.optics.wave import generate_1d_profile, generate_gaussian_dfl, dfl_reflect_surface
+from ocelot.gui.dfl_plot import plot_1d_hprofile, plot_dfl
 ```
 ```python
     initializing ocelot...
@@ -219,7 +212,7 @@ plot_dfl(dfl1, phase=1, fig_name='radiation after reflection from mirror1 and pr
 ```python
 # reflecting RadiationField from another imperfect mirror vertically (also ```height_profile``` is not specified, so it will be generated internally)
 hprofile3 = dfl_reflect_surface(dfl1, angle=np.pi * 2 / 180, hrms=1e-9, axis='y', return_height_profile=1, seed=13)
-plot_1d_hprofile(hprofile2, fig_name='internally generated mirror3 height profile and PSD') 
+plot_1d_hprofile(hprofile3, fig_name='internally generated mirror3 height profile and PSD')
 plot_dfl(dfl1, phase=1, fig_name='radiation after reflection from mirror3')
 ```
 

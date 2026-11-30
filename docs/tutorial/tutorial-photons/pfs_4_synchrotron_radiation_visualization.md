@@ -15,9 +15,7 @@ title: 4. SR Visualization
     * [Generating 2D Screen](#gen_screen_2d)
     * [Converting 2D Screen to 2D RadiationField](#gen_dfl_2d)
     * [Plotting RadiationField](#plot_dfl_2d) 
-2. [3D synchrotron radiation field](#3d)
-    * [Generating 3D Screen](#gen_screen_3d)
-    * [Converting 3D Screen to 3D RadiationField](#gen_dfl_3d)
+2. [Generating and converting a 3D screen](#gen_screen_3d)
     * [Plotting RadiationField](#plot_dfl_3d)
 
 ### Necessary imports
@@ -26,15 +24,13 @@ title: 4. SR Visualization
 ```python
 import numpy as np
 import logging
-from ocelot import *
-from ocelot.rad import *
 from ocelot.optics.wave import dfl_waistscan, screen2dfl, RadiationField, WignerDistribution, dfl2wig
 from ocelot.gui.dfl_plot import plot_dfl, plot_dfl_waistscan, plot_wigner
 from ocelot import ocelog
 
 ocelog.setLevel(logging.ERROR) #suppress logger output
 ```
-```python
+```text
     initializing ocelot...
 ```
 
@@ -58,6 +54,12 @@ reproducing the 2d visualization
 
 
 ```python
+from ocelot.cpbd.beam.core import Beam
+from ocelot.cpbd.elements.undulator import Undulator
+from ocelot.cpbd.magnetic_lattice import MagneticLattice
+from ocelot.rad.radiation_py import calculate_radiation
+from ocelot.rad.screen import Screen
+
 # generating 2D synchrotron radiation (it will take about 1-3 minutes)
 und = Undulator(Kx=0.43, nperiods=500, lperiod=0.007, eid="und")
 lat = MagneticLattice(und)
@@ -168,6 +170,9 @@ One can calculate series of 2D radiation field distributions at different photon
 
 
 ```python
+from ocelot.rad.radiation_py import calculate_radiation
+from ocelot.rad.screen import Screen
+
 # generating 3D synchrotron radiation (it will take up to 5 minutes as 75*75*20=112k datapoints are calculated)
 screen_3d = Screen()
 screen_3d.z = 100.0  # distance from the begining of lattice to the screen
@@ -183,11 +188,14 @@ screen_3d.num_energy = 25  # number of energy points[eV]
 screen_3d = calculate_radiation(lat, screen_3d, beam)
 dfl_3d = screen2dfl(screen_3d, polarization='x')
 ```
-```python
+```text
     SR 3D calculation
 ```
 
-In this way we obtain a 3D RadiationFied distribution in space-frequency domain
+<a id='plot_dfl_3d'></a>
+### Plotting the 3D radiation field
+
+The converted field has two transverse dimensions and one photon-energy dimension.
 
 Note the spatial dependence on the photon energy. The slice values of x=0 and y=0 are provided as well as on-axis spectrum
 

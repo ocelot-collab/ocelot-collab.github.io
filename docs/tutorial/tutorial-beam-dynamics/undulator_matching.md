@@ -163,8 +163,8 @@ $$
     x'_1
 \end{bmatrix} =
 \begin{bmatrix}
-    \sqrt{\frac{\beta_1}{\beta_0}}(\cos\phi_{0\to1} + \alpha_0\sin\phi_{0\to1}) & \sqrt{\beta_1\beta_0}\sin\phi_{0\to1})\\
-    \frac{(\alpha_0 - \alpha_1)\cos\phi_{0\to1} - (1 + \alpha_0\alpha_2)\sin\phi_{0\to1}}{\sqrt{\beta_1\beta_0}} & \sqrt{\frac{\beta_0}{\beta_1}}(\cos\phi_{0\to1} - \alpha_1\sin\phi_{0\to1})
+    \sqrt{\frac{\beta_1}{\beta_0}}(\cos\phi_{0\to1} + \alpha_0\sin\phi_{0\to1}) & \sqrt{\beta_1\beta_0}\sin\phi_{0\to1}\\
+    \frac{(\alpha_0 - \alpha_1)\cos\phi_{0\to1} - (1 + \alpha_0\alpha_1)\sin\phi_{0\to1}}{\sqrt{\beta_1\beta_0}} & \sqrt{\frac{\beta_0}{\beta_1}}(\cos\phi_{0\to1} - \alpha_1\sin\phi_{0\to1})
 \end{bmatrix}
 \cdot
 \begin{bmatrix}
@@ -238,9 +238,11 @@ $$
 
 2. twiss parameters after the thin quadrupole:
 $$
-\beta_1 = \beta_0 \\
-\alpha_1 = -\frac{\beta_0}{f} + \alpha_0 \\
-\gamma_1 = \frac{1}{f^2} - 2 \frac{\alpha_0}{f} + \gamma_0
+\begin{aligned}
+\beta_1 &= \beta_0 \\
+\alpha_1 &= -\frac{\beta_0}{f} + \alpha_0 \\
+\gamma_1 &= \frac{\beta_0}{f^2} - 2 \frac{\alpha_0}{f} + \gamma_0
+\end{aligned}
 $$
 In the middle of the quadrupole $\alpha_0 = 0$ then
 $$
@@ -493,9 +495,11 @@ def fodo_correction_SASE1(beta_av=60, K=3):
 
 ### Current lattice $\overline\beta \approx 32$ m
 
+Run this example from `demos/ipython_tutorials/` to load the bundled SASE1 lattice.
+
 
 ```python
-import sase1_lattice as sase1
+from lattices import sase1_lattice as sase1
 ```
 
 

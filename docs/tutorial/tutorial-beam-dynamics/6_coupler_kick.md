@@ -38,7 +38,7 @@ with $E_0$ being the beam energy at the corresponding coupler region, $V_0$ and 
 
 In OCELOT one can define copler kick coefficients for upstream and downstream coplers. 
 
-```python
+```python title="Cavity parameters for the coupler kick"
 Cavity(l=0., v=0., phi=0., freq=0., vx_up=0, vy_up=0, vxx_up=0, vxy_up=0,
                  vx_down=0, vy_down=0, vxx_down=0, vxy_down=0, eid=None)
 ```
@@ -47,11 +47,11 @@ Cavity(l=0., v=0., phi=0., freq=0., vx_up=0, vy_up=0, vxx_up=0, vxy_up=0,
 * Defining the coupler coefficients for Cavity
 * tracking of second order with Coupler Kick effect.
 
-### Details of implementation in the code
-*New in version 20.04.0*
+### Coupler maps
 
-The coupler kicks are implemented in the code the same way as it was done for ```Edge``` elements. At the moment of inizialisation of ```MagneticLattice``` around ```Cavity``` element are created elemnents ```CouplerKick```, the coupler kick before ```Cavity``` use coefficents with suffix "_up" (upstream) and after ```Cavity``` is placed ```CouplerKick``` with coefficent "_down" (downstream). The Coupler Kick elements are created even though coupler kick coefficennts are zeros. 
+The `Cavity` element applies its upstream coupler coefficients (`_up`) in its entrance map and its downstream coefficients (`_down`) in its exit map. The lattice sequence contains the cavity itself.
 
+Run this example from `demos/ipython_tutorials/` to load the bundled `lattices/xfel_l1.py`.
 
 ```python
 # the output of plotting commands is displayed inline within frontends, 
@@ -74,7 +74,7 @@ from ocelot.cpbd.track import lattice_track
 from ocelot.gui.accelerator import *
 
 # import lattice
-from xfel_l1 import *
+from lattices.xfel_l1 import *
 ```
 ```python
     initializing ocelot...
@@ -242,7 +242,8 @@ Steps:
 
 ```python
 # create ParticleArray with "one clice"
-parray = generate_parray(sigma_tau=0., sigma_p=0.0, chirp=0.0)
+parray = generate_parray(sigma_p=0.0, chirp=0.0)
+parray.tau()[:] = 0.0  # All particles enter at the same RF phase.
 print(parray)
 ```
 ```python

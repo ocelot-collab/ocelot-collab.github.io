@@ -13,35 +13,22 @@ It handles the particles' positions and momenta, along with additional functiona
 sorting particles, and managing lost particles.
 
 ## Coordinates
-The coordinate system in Ocelot follows these conventions:
-
-$$ 
-\left (x, \quad x' = \frac{p_x}{p_0} \right), \qquad \left (y, \quad y' = \frac{p_y}{p_0} \right), \qquad \left (\tau = c\Delta t, \quad p = \frac{\Delta E}{p_0 c} \right)
-$$
-
-### Definitions
-- $\tau = c t - \frac{s}{\beta_0}$: Longitudinal coordinate of the particle.
-- $s$: Independent variable representing the distance along the beam line (equivalent to the path length of the reference particle).
-- $v_0$ and $p_0$: Velocity and momentum of the reference particle, respectively.
-- $t$: Time at which a particle reaches position $s$ along the beam line.
-- $\Delta E = E - E_0$, where $E = \gamma m_0 c^2$ is the total energy of the particle.
-
-See more in [Ocelot Coordinate System](coordinate_system.md)
+Each column of `rparticles` holds one particle. The transverse components are normalized by the reference momentum. The longitudinal pair records arrival time in units of length and normalized energy deviation. [Coordinate definitions and sign conventions](coordinate_system.md)
 
 ---
 
 ## Attributes
 - **`rparticles`**: A 2D array of shape `(6, n)` representing the particle distribution in 6D phase space:
   - `rparticles[0,:]`: Array of horizontal coordinates $x$.
-  - `rparticles[1,:]`: Array of horizontal momenta $x' = \frac{p_x}{p_0}$.
+  - `rparticles[1,:]`: Array of normalized horizontal momenta $P_x/P_0$.
   - `rparticles[2,:]`: Array of vertical coordinates $y$.
-  - `rparticles[3,:]`: Array of vertical momenta $y' = \frac{p_y}{p_0}$.
-  - `rparticles[4,:]`: Array of longitudinal positions $\tau = c t - \frac{s}{\beta_0}$.
-  - `rparticles[5,:]`: Array of longitudinal momenta $p = \frac{\Delta E}{p_0 c}$.
+  - `rparticles[3,:]`: Array of normalized vertical momenta $P_y/P_0$.
+  - `rparticles[4,:]`: Array of arrival-time offsets $\tau=c(t-t_{\rm ref})$ [m].
+  - `rparticles[5,:]`: Array of normalized energy deviations $p = \frac{\Delta E}{p_0 c}$.
 
-- **`q_array`**: A 1D array containing the charges of each particle.
+- **`q_array`**: A 1D array containing each macroparticle charge [C].
 - **`s`**: The distance along the beam line (equivalent to the path length of the reference particle).
-- **`E`**: The energy of the reference particle, $E_0$.
+- **`E`**: The energy of the reference particle, $E_0$ [GeV].
 - **lost_particle_recorder**: Records information about lost particles.
 
 ### Methods:

@@ -570,7 +570,7 @@ from copy import deepcopy
 from ocelot.gui.accelerator import *
 
 # import injector lattice
-from injector_lattice import *
+from lattices.injector_lattice import *
 # import from Ocelot main modules and functions 
 # including parent class PhysProc
 from ocelot import *
@@ -606,7 +606,7 @@ class LaserHeater(PhysProc):
 
 <a id='simulation'></a>
 ## Simulation
-As the first step, we will import injector lattice and calculate linear optics. All steps were explained in the [Tutorial N2 "Tracking"](https://www.ocelot-collab.com/docs/tutorial/tutorial-beam-dynamics/tracking).
+Run the notebook from `demos/ipython_tutorials/` so that Python can load `lattices/injector_lattice.py` and `beams/sc_beam.npz`. We first calculate the injector optics. All steps were explained in the [Tutorial N2 "Tracking"](https://www.ocelot-collab.com/docs/tutorial/tutorial-beam-dynamics/tracking).
 
 ```python
 lat = MagneticLattice(cell, stop=EOD_51_I1)
@@ -639,7 +639,7 @@ Laser heater undulator is shown as a pink block, blue blocks are dipoles of LH c
 
 
 ```python
-p_array_init = load_particle_array("sc_beam.npz")
+p_array_init = load_particle_array("beams/sc_beam.npz")
 p_array = deepcopy(p_array_init)
 
 navi = Navigator(lat)

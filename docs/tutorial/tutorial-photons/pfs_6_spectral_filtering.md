@@ -10,21 +10,17 @@ title: 6. Spectral Filtering
 
 
 ```python
-import numpy as np
 import logging
+import matplotlib.pyplot as plt
+import numpy as np
 
-import ocelot
-from ocelot import *
-from ocelot.cpbd.beam import *
-from ocelot.rad.fel_estimator import *
-from ocelot.gui.beam_plot import *
-from ocelot.gui.dfl_plot import *
+from ocelot.common.globals import h_eV_s, speed_of_light
+from ocelot.common.ocelog import ocelog
+from ocelot.gui.dfl_plot import plot_dfl, plot_trf, plot_wigner
+from ocelot.optics.new_wave import imitate_sase_dfl
+from ocelot.optics.wave import TransferFunction, dfl_trf, wigner_dfl
 
-#ocelog.setLevel(logging.ERROR)
-#ocelog.setLevel(logging.DEBUG)
 ocelog.setLevel(logging.INFO)
-plt.clf()
-#%matplotlib notebook
 ```
 ```python
     initializing ocelot...
@@ -52,22 +48,26 @@ kwargs={'xlamds':(h_eV_s * speed_of_light / E_pohoton), #[m] - central wavelengt
 dfl = imitate_sase_dfl(**kwargs);
 ```
 ```python
-    [INFO    ] [0mimitating SASE radiation[0m
-    [INFO    ] : [0mgenerating radiation field of shape (nz,ny,nx): (5, 5, 1000)[0m
-    [INFO    ] : [0mgenerating 1d radiation field imitating SASE[0m
+    [INFO    ] imitating SASE radiation
+    [INFO    ] : generating radiation field of shape (nz,ny,nx): (5, 5, 1000)
+    [INFO    ] : generating 1d radiation field imitating SASE
 ```
 
-plot_dfl(dfl, domains = 'st', figsize=2)
-plot_dfl(dfl, domains = 'sf', figsize=2)
+To inspect the intensity before filtering, plot it in the space–time and space–frequency domains.
+
+```python
+plot_dfl(dfl, domains='st', figsize=2)
+plot_dfl(dfl, domains='sf', figsize=2)
+```
                                                                    
 ```python
 wig = wigner_dfl(dfl)
 plot_wigner(wig, downsample=2)
 ```
 ```python
-    [INFO    ] : [0mcalculating Wigner distribution from dfl (on-axis fillament)[0m
-    [INFO    ] : : [0mevaluating wigner distribution from 1 event(s)[0m
-    [INFO    ] : : [0mplotting Wigner distribution[0m
+    [INFO    ] : calculating Wigner distribution from dfl (on-axis fillament)
+    [INFO    ] : : evaluating wigner distribution from 1 event(s)
+    [INFO    ] : : plotting Wigner distribution
 ```
 
 
@@ -87,7 +87,7 @@ dfl.to_domain('f')
 k0 = 2*np.pi * E_filt / h_eV_s / speed_of_light
 delta_k = k0 * dEE_filt
 
-trf.k = dfl.scale_kz()
+trf.k = dfl.grid_kz()
 trf.tr = np.exp(-(trf.k-k0)**2 / 2 / delta_k**2)
 
 plot_trf(trf)
@@ -101,16 +101,18 @@ dfl_trf(dfl, trf, 'tr', dump_proj=False)
     
 
 ```python
-    [INFO    ] [0mmultiplying dfl by trf[0m
+    [INFO    ] multiplying dfl by trf
 ```
 
+
+The next cell applies the same amplitude transmission a second time. The final Wigner distribution shows the two-pass field. For one pass, omit the second `dfl_trf` call and convert the field back to the time domain.
 
 ```python
 dfl_trf(dfl, trf, 'tr', dump_proj=False)
 dfl.to_domain('t')
 ```
 ```python
-    [INFO    ] [0mmultiplying dfl by trf[0m
+    [INFO    ] multiplying dfl by trf
 ```
 
 
@@ -119,9 +121,9 @@ wig = wigner_dfl(dfl)
 plot_wigner(wig, downsample=2)
 ```
 ```python
-    [INFO    ] : [0mcalculating Wigner distribution from dfl (on-axis fillament)[0m
-    [INFO    ] : : [0mevaluating wigner distribution from 1 event(s)[0m
-    [INFO    ] : : [0mplotting Wigner distribution[0m
+    [INFO    ] : calculating Wigner distribution from dfl (on-axis fillament)
+    [INFO    ] : : evaluating wigner distribution from 1 event(s)
+    [INFO    ] : : plotting Wigner distribution
 ```
 
 

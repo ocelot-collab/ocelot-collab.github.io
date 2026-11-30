@@ -27,10 +27,10 @@ A similar algorithm is used in external codes like [ASTRA](http://www.desy.de/~m
 
 ---
 
-### Requirements
+### Running the example
 
-- `injector_lattice.py`: Lattice file of the European XFEL Injector (converted to Ocelot format)
-- `beam_6MeV.ast`: Initial beam distribution in ASTRA format (from an s2e simulation with ASTRA)
+Run the notebook from `demos/ipython_tutorials/` in the Ocelot source checkout. The lattice is in `lattices/injector_lattice.py`. The converted initial distribution is in `beams/sc_beam.npz`, and the ASTRA reference curves are in `data/astra_sim.txt`.
+
 ## Import of modules
 
 
@@ -52,7 +52,7 @@ from ocelot import *
 from ocelot.gui.accelerator import *
 
 # import injector lattice
-from injector_lattice import *
+from lattices.injector_lattice import *
 
 # load beam distribution
 # this function convert Astra beam distribution to Ocelot format 
@@ -100,8 +100,8 @@ C3_AH1_1_8_I1.v=V13; C3_AH1_1_8_I1.phi=phi13
 # p_array_init = astraBeam2particleArray(filename='beam_6MeV.ast')
 
 # save ParticleArray to compresssed numpy array 
-# save_particle_array("sc_beam.npz", p_array_init)
-p_array_init = load_particle_array("sc_beam.npz")
+# save_particle_array("beams/sc_beam.npz", p_array_init)
+p_array_init = load_particle_array("beams/sc_beam.npz")
 
 
 bins_start, hist_start = get_current(p_array_init, num_bins=200)
@@ -144,7 +144,7 @@ More information about the Space Charge physics process can be found here:
 
 ```python
 # Initialize SpaceCharge processes with different application steps
-sc1 = SpaceCharge(ste=1) # Applied every 1 * Navigator.unit_step 
+sc1 = SpaceCharge(step=1) # Applied every 1 * Navigator.unit_step
 sc1.nmesh_xyz = [63, 63, 63] # SC mesh
 
 # we can increase step with energy grow and this speed up our tracking
@@ -193,7 +193,7 @@ Beam tracking with ASTRA was performed by Igor Zagorodnov (DESY).
 
 
 ```python
-sa, bx_sc, by_sc, bx_wo_sc, by_wo_sc = np.loadtxt("astra_sim.txt", 
+sa, bx_sc, by_sc, bx_wo_sc, by_wo_sc = np.loadtxt("data/astra_sim.txt",
                                                   usecols=(0, 1, 2, 3, 4), 
                                                   unpack=True)
 

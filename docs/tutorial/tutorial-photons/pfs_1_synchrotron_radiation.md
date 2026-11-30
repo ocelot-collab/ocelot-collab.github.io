@@ -39,13 +39,18 @@ with $B_x(x, y, z) = B_z(x, y, z) = 0$. This field is represented by an `Undulat
 
 
 ```python
-# Import the main functions from the synchrotron-radiation (SR) module
-from ocelot.rad import *
-# import OCELOT main functions 
-from ocelot import *
-# import OCELOT plotting functions 
-from ocelot.gui import *
 import time
+import matplotlib.pyplot as plt
+import numpy as np
+
+from ocelot.common.globals import m_e_GeV, speed_of_light
+from ocelot.cpbd.beam import Beam
+from ocelot.cpbd.elements import Drift, Undulator
+from ocelot.cpbd.magnetic_lattice import MagneticLattice
+from ocelot.gui.sr_plot import show_flux
+from ocelot.rad.radiation_py import calculate_radiation
+from ocelot.rad.screen import Screen
+from ocelot.rad.undulator_params import field2K, print_rad_props
 ```
 
 We begin by creating an element and a magnetic lattice.
@@ -327,14 +332,14 @@ plt.show()
 ```python
 filed_map = np.vstack((z, By)).T
 
-np.savetxt("filed_map.txt", filed_map)
+np.savetxt("data/filed_map.txt", filed_map)
 ```
 
 Create undulator element with field map and initialize MagneticLattice
 
 
 ```python
-und_m = Undulator(field_file="filed_map.txt", eid="und")
+und_m = Undulator(field_file="data/filed_map.txt", eid="und")
 
 lat_m = MagneticLattice((und_m))
 ```
@@ -452,9 +457,8 @@ lperiod = 0.04 # [m] undulator period
 nperiods = 30  # number of periods
 B0 = 1         # [T] amplitude of the magnetic field
 
-# longitudinal coordinates from 0 to lperiod*nperiods in [mm] 
-z = np.linspace(0, lperiod*nperiods, num=1000)*1000 # [mm] 
-By = B0*np.cos(2*np.pi/lperiod*z)
+# The field callable receives coordinates in metres.
+z = np.linspace(0, lperiod * nperiods, num=1000)
 
 
 def py_mag_field(x, y, z, lperiod, B0):
@@ -468,7 +472,7 @@ def py_mag_field(x, y, z, lperiod, B0):
 
 
 plt.figure(110)
-plt.plot(z, py_mag_field(x=0, y=0, z=z, lperiod=lperiod, B0=B0)[1])
+plt.plot(z * 1000, py_mag_field(x=0, y=0, z=z, lperiod=lperiod, B0=B0)[1])
 plt.xlabel("z [mm]")
 plt.ylabel("By [T]")
 plt.show()
@@ -483,7 +487,8 @@ An `Undulator` element can define an arbitrary magnetic field through the `mag_f
 For example, define a vertical field while setting the other components to zero:
 
 ```python
-field = lambda x, y, z: (0, cos(kz * z), 0)
+kz = 2 * np.pi / lperiod  # inverse metres
+field = lambda x, y, z: (0, B0 * np.cos(kz * z), 0)
 ```
 
 When `mag_field` is a function, `lperiod` and `nperiods` are still required because they define the element length.
@@ -529,6 +534,8 @@ show_flux(screen, unit="mrad",  nfig=104)
 If no explicit point count is supplied, `calculate_radiation(..., accuracy=1)` scales the automatically estimated number of trajectory points. For an undulator of length $L_u$ in metres, the current estimate is
 
 ```python
+L_u = und_m.l  # metres
+accuracy = 1
 n = int((L_u * 1500 + 100) * accuracy)
 ```
 
@@ -658,7 +665,7 @@ print("R = ", R, " m")
 # angle of the bend
 phi = np.arcsin(1 / R)
 print("analytical solution: phi = ", phi, " rad")
-print("numerical solution: phi ", np.abs(screen.beam_traj.xp(0)[-1]), " rad")
+print("numerical solution: phi ", np.arctan(np.abs(screen.beam_traj.xp(0)[-1])), " rad")
 
 # offset 
 x_off = R * (1 - np.cos(phi/2)) 
@@ -670,7 +677,7 @@ print("Offset in X direction: ", x_off, " m")
 ```text
 R =  6.671281686212527  m
 analytical solution: phi =  0.15046332005984778  rad
-numerical solution: phi  0.151609149365928  rad
+numerical solution: phi  0.15046332005982152  rad
 Offset in X direction:  0.018870166315482287  m
 ```
 
@@ -684,7 +691,7 @@ beam.E = 2            # beam energy in [GeV]
 beam.I = 0.1            # beam current in [A]
 
 # set new initial coordinates for the beam
-beam.xp = phi/2  # initial angle x'
+beam.xp = phi/2  # small-angle approximation for horizontal momentum divided by p0
 beam.x = -x_off  # initial offset 
 
 
@@ -738,7 +745,7 @@ The same setup was simulated with [SPECTRA](http://spectrax.org/spectra/); the r
 
 ```python
 # load SPECTRA result
-a = np.loadtxt("bm_spectra.dc0", skiprows=2, usecols=[0, 1])
+a = np.loadtxt("data/bm_spectra.dc0", skiprows=2, usecols=[0, 1])
 
 
 plt.plot(a[:,0], a[:,1], label="SPECTRA")

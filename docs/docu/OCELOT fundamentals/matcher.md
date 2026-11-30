@@ -7,7 +7,7 @@ description: Matching functions
 #  [`Matcher`](https://github.com/ocelot-collab/ocelot/blob/dev/ocelot/cpbd/matcher.py): Flexible Optics Matching in Ocelot
 
 :::note
-The new `Matcher` will be available from version `26.03` and is currently in the `dev` branch.
+The public class is `ocelot.cpbd.matcher.MatchProblem`. Release 26.6.1 includes this module. The examples on this page follow the development API, including subsequent phase-target changes.
 :::
 
 [`ocelot.cpbd.matcher`](https://github.com/ocelot-collab/ocelot/blob/dev/ocelot/cpbd/matcher.py) is a new object-oriented matching API.

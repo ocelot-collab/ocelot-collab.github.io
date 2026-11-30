@@ -20,14 +20,18 @@ from __future__ import print_function
 %matplotlib inline
 
 # import from Ocelot main modules and functions
-from ocelot import *
+from math import pi
 
-# import from Ocelot graphical modules
-from ocelot.gui.accelerator import *
+import matplotlib.pyplot as plt
+from ocelot.cpbd.beam import Twiss
+from ocelot.cpbd.elements import Bend, Cavity, Drift, Quadrupole, Sextupole
+from ocelot.cpbd.magnetic_lattice import MagneticLattice
+from ocelot.cpbd.optics import periodic_twiss
+from ocelot.gui.accelerator import plot_opt_func
 ```
 
 ## Creating lattice
-Ocelot has following elements: Drift, Quadrupole, Sextupole, Octupole, Bend, SBend, RBend, Edge, Multipole, Hcor, Vcor, Solenoid, Cavity, Monitor, Marker, Undulator. 
+Ocelot has following elements: Drift, Quadrupole, Sextupole, Octupole, Bend, SBend, RBend, Multipole, Hcor, Vcor, Solenoid, Cavity, Monitor, Marker, Undulator.
 
 
 ```python
@@ -95,8 +99,11 @@ Also, one can get more info about element just using ```print(element)```
 
 
 ```python
-# all infro about an element can be seen with 
+# Inspect the bending magnet.
 print(B)
+```
+
+```text
     Bend(l=2.70000, angle=3.926991e-01, e1=1.963495e-01, e2=1.963495e-01, eid="ID_90868229_")
 ```
 
@@ -152,6 +159,9 @@ print("length of the cell: ", lat.totalLen, "m")
 B, R, T = lat.transfer_maps(energy=0)
 print(R)
 
+```
+
+```text
     length of the cell:  20.34 m
     [[ 0.68401288  0.38454837  0.          0.          0.          0.05268746]
      [-1.38376969  0.68401288  0.          0.          0.          0.23072876]
@@ -299,14 +309,15 @@ print("final Twiss:", tws[-1])
 ```	
 
 
-### another way to get periodic solution is 
+### Inspect the periodic entrance optics
 
 
 ```python
 tws_p = periodic_twiss(lat, tws0)
 print(tws_p[0])
+```
 
-
+```text
     emit_x  = 0.0
     emit_y  = 0.0
     beta_x  = 10.788391405898436

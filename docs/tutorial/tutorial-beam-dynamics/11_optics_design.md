@@ -12,7 +12,7 @@ description: Optics design
 This tutorial is motivated by a practical task: improving the time resolution of current profile measurements using a Transverse Deflecting Structure (TDS) at the European XFEL (EuXFEL).
 The tutorial itself is available in Jupyter Notebook format and can be downloaded [here](https://github.com/ocelot-collab/ocelot/blob/dev/demos/ipython_tutorials/11_design_hires_optics.ipynb).
 
-The lattice files used in this tutorial can be found in this [repository](https://github.com/ocelot-collab/EuXFEL-Lattice/tree/main/src/euxfel/subsequences).
+Run the notebook from `demos/ipython_tutorials/` in the Ocelot source checkout. The bundled sections in `lattices/l2.py` and `lattices/l3.py` come from the [EuXFEL lattice repository](https://github.com/ocelot-collab/EuXFEL-Lattice/tree/main/src/euxfel/subsequences).
 
 ---
 
@@ -154,7 +154,7 @@ import pandas as pd
 
 from ocelot import *
 from ocelot.gui import *
-import l2, l3 # lattices can be found in https://github.com/ocelot-collab/EuXFEL-Lattice/tree/main/src/euxfel/subsequences
+from lattices import l2, l3
 ```
 
 ```text

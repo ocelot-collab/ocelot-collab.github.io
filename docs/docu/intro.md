@@ -24,27 +24,9 @@ Over time, we will continue to improve this documentation.
 
 ## Requirements
 
-The current development version and next release require **Python 3.11 or
-newer**. Python 3.10 is no longer supported by the development version.
-The requirements below follow the `dev` branch; older published releases may
-have different requirements.
+The development examples on this site use Python 3.11 or newer and the `dev` API. The PyPI release 26.6.1 also supports Python 3.10 and has an earlier periodic-optics interface. Both report `26.06.1` in Python. For a source install, record `git rev-parse --short HEAD` in the checkout when sharing results.
 
-Required Python packages are installed automatically by pip:
-
-- [`numpy`](https://numpy.org/): `==2.2`
-- [`scipy`](https://scipy.org/): `<=1.13`
-- [`scikit-learn`](https://scikit-learn.org/): `>=1.9`
-- [`matplotlib`](https://matplotlib.org/): `>=3.7,<=3.9`
-- [`pandas`](https://pandas.pydata.org/): `>=3.0`
-- [`h5py`](https://www.h5py.org/): `>=3.14`
-- [`tfs-pandas`](https://pypi.org/project/tfs-pandas/): `>=4.0`
-- [`numexpr`](https://numexpr.readthedocs.io/en/latest/user_guide.html): `>=2.6.1`
-- [`pyfftw`](https://pyfftw.readthedocs.io/en/latest/): `>=0.10`
-- [`numba`](https://numba.pydata.org/)
-
-The authoritative Python requirements are in
-[`pyproject.toml`](https://github.com/ocelot-collab/ocelot/blob/dev/pyproject.toml).
-
+Pip resolves the required libraries during installation. Development dependency bounds and optional extras are declared in [pyproject.toml](https://github.com/ocelot-collab/ocelot/blob/dev/pyproject.toml). For an installed release, consult its [PyPI metadata](https://pypi.org/project/ocelot-collab/26.6.1/).
 
 ## Installation
 
@@ -56,7 +38,7 @@ conda create -n ocelot python=3.11
 conda activate ocelot
 conda install -c ocelot-collab ocelot
 ```
-This will install the latest stable version along with all required dependencies.
+Conda resolves a release build and its dependencies from the configured channels.
 
 ---
 
@@ -94,7 +76,7 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-Alternatively, download the [latest release as a ZIP file](https://github.com/ocelot-collab/ocelot/archive/refs/heads/master.zip), unpack it, and install manually.
+Alternatively, download the [26.06.1 release archive](https://github.com/ocelot-collab/ocelot/archive/refs/tags/v26.06.1.zip), unpack it, and install manually.
 
 ### Optional features
 
@@ -111,10 +93,7 @@ python -m pip install -e ".[tutorials]"  # notebook tools and optional tutorial 
 
 Survey calculations and 2D plotting do not require Plotly. The `tutorials` extra
 includes Plotly, and `dev` includes the tutorial dependencies. Example heatmaps
-use Matplotlib and do not require Seaborn. For an installed release that provides
-these extras, use `python -m pip install "ocelot-collab[tutorials]"` or
-`python -m pip install "ocelot-collab[plotly]"`. Specialized examples may also
-need the feature extras listed above.
+use Matplotlib and do not require Seaborn. These extras apply to the development checkout. The 26.6.1 wheel predates them. [Running the source tutorials](../tutorial/intro.md)
 
 Extras can be combined, for example `python -m pip install -e ".[dev,openpmd,moga]"`.
 The `openpmd` extra remains available. The unused `docs` extra has been removed:
@@ -155,7 +134,7 @@ For user scripts and tutorials, the recommended import is:
 import ocelot as ocl
 ```
 
-Ocelot's root namespace is loaded lazily: `import ocelot as ocl` starts quickly,
+In the development checkout the root namespace is loaded lazily: `import ocelot as ocl` starts quickly,
 and individual features are imported only when they are first used. The `ocl`
 alias also keeps Ocelot names recognizable without adding them all to Python's
 global namespace.
@@ -203,15 +182,20 @@ print(f"total length {lat.totalLen}")
 
 ## Calculating Twiss Parameters
 
-Use `periodic_twiss()` when the lattice should determine the initial periodic
-optics:
+For the release installed from PyPI (`26.6.1`), omitting the initial Twiss parameters asks the lattice for periodic optics.
+
+```python
+tws = ocl.twiss(lat)
+```
+
+For the development checkout, the equivalent computation has its own function.
 
 
 ```python
 tws = ocl.periodic_twiss(lat)
 ```
 
-The function returns a list of Twiss objects, each containing various beam parameters.
+Either call returns Twiss samples along the lattice. For the cell above the entrance values are about 9.449 m for `beta_x` and 3.626 m for `beta_y`.
 To display key parameters of the first Twiss object:
 
 

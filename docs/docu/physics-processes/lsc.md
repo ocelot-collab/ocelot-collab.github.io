@@ -8,7 +8,7 @@ description: Longitudinal Space Charge class
 *Sergey Tomin (sergey.tomin@desy.de). July 2025.*
 </small>
 
-# [Longitudinal Space Charge (LSC)](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/sc.py#L258)
+# [Longitudinal Space Charge (LSC)](https://github.com/ocelot-collab/ocelot/blob/dev/ocelot/cpbd/sc.py)
 
 The LSC class in Ocelot models the **Longitudinal Space Charge (LSC)** effect using an impedance-based approach. 
 This effect arises from the self-induced electric field of a relativistic electron bunch and is especially relevant in high-brightness, high-current beams. 
@@ -25,155 +25,63 @@ Jupyter notebook version of this note can be found [here](https://github.com/oce
 
 Two primary models for the LSC impedance are implemented, based on different assumptions for the beam's transverse profile.
 
-## LSC Impedance of a Round Gaussian Beam
+## Round Gaussian transverse density
 
-For a beam with a round Gaussian transverse profile, the LSC impedance per unit length is given by [1] and this expression is used in Ocelot:
+Let $k=\omega/c>0$ in inverse metres and $Z_0$ be the free-space impedance. For a relativistic beam in a drift, the Gaussian kernel averages the longitudinal field over source and witness particles with the same round Gaussian transverse density. With rms size $\sigma_\perp$ in each plane and reference Lorentz factor $\gamma$, the impedance per metre is
+
 $$
-Z(k) = \frac{i\ Z_0\  k}{4\pi \gamma_z^2}
-\exp\left( \left( \frac{k \sigma_{\perp}}{\gamma_z} \right)^2 \right)
-\operatorname{Ei}\left( \left( \frac{k \sigma_{\perp}}{\gamma_z} \right)^2 \right)
+Z'(k)=\frac{i Z_0 k}{4\pi\gamma^2}\,e^X E_1(X),
+\qquad X=\left(\frac{k\sigma_\perp}{\gamma}\right)^2 .
 $$
 
-> **Note 1:** This formula is applicable in the limit of a **pancake beam**, where:
->
-> $$
-> \sigma_\perp^2 \gg \frac{\sigma_z \lambda_u}{2\pi}
-> $$
->
-> with $\sigma_z$ — the bunch length, $\lambda_u$ — the undulator period.
->
-> For more information, see [1].
-
-> **Note 2:** According to [2], this LSC model is applicable for both free space and undulators. The only required adjustment is to the longitudinal Lorentz factor, $\gamma_z$. It is defined as $\gamma_z = \gamma$ in a drift and $\gamma_z = \gamma/\sqrt{1+K^2/2}$ in an undulator.
+Here $E_1(X)=\int_X^\infty e^{-t}\,dt/t=-\operatorname{Ei}(-X)$ for $X>0$. Both kernels return zero at DC. For $X>40$ the Gaussian implementation evaluates the scaled exponential integral using its large-argument expansion. In `imp_lsc(gamma, sigma, w, dz)`, `w` is angular frequency in rad/s and `dz` is step length in metres. Its return value includes the factor `dz` and has units of ohms. [NIST DLMF, exponential integrals](https://dlmf.nist.gov/6.2#E6)
 
 <details>
-<summary><b>A Personal Note on Derivation for the Gaussian Beam (Click to expand)</b></summary>
+<summary><b>Deriving the Gaussian kernel and comparing it with the on-axis field</b></summary>
 
-A confession: the LSC class was implemented in Ocelot quite some time ago, and I had completely forgotten where the original 
-formula for Gaussian beam came from—a good reminder of why proper documentation matters. While working recently on LSC effects in undulators, 
-I was inspired by papers [2] and [3], and decided to rederive the Gaussian beam impedance formula starting from the integral expression (Eq.67) in [2], mainly as a learning exercise.
+The original impedance model came from Geloni et al. [1] and was implemented in MATLAB by I. Zagorodnov. The derivation below follows the transverse average in Eq. (67) of [2] and Eq. (2) of [3]. Write the normalized density as $\rho(r)=e^{-r^2/(2\sigma_\perp^2)}/(2\pi\sigma_\perp^2)$. For two independent particles drawn from this density, their transverse separation has density $C(r)=e^{-r^2/(4\sigma_\perp^2)}/(4\pi\sigma_\perp^2)$. The radial integral for the impedance becomes
 
-Once I finished the derivation and wrote up the documentation, I rediscovered the origin of the original LSC class: 
-the impedance model had in fact come from [1], and it was masterfully implemented in Matlab by Dr. I. Zagorodnov and later ported to Python by me.
-
-I’m sharing the rederivation steps below in case they help others. For a complete and rigorous treatment, however, I recommend reading the original work [1].
-
-### 1. General Expression
-The derivation starts from Eq. (67) in [2] (also found as Eq. (2) in [3] written in the SI system):
 $$
-\frac{4\pi Z(k)}{Z_{0}}
-= \frac{2ik}{\gamma_{z}^{2}}
-\int d^{2}\mathbf r’{\perp}
-\int d^{2}\mathbf r’’{\perp}
-\rho(\mathbf r’{\perp})
-\rho(\mathbf r’’{\perp})
-K_{0}\left( \frac{k|\mathbf r’{\perp}-\mathbf r’’{\perp}|}{\gamma_{z}} \right)
+\frac{4\pi Z'(k)}{Z_0}=\frac{2ik}{\gamma^2}
+\int_0^\infty 2\pi r\, C(r)\,K_0(kr/\gamma)\,dr .
 $$
 
-where:
-* $k = 2\pi/\lambda$ — modulation wavenumber
-* $Z_{0}=377\ \Omega$ — free-space impedance
-* $K_{0}$ — modified Bessel function of the second kind (order 0)
-* $\gamma_{z}$ — longitudinal Lorentz factor (≈ $\gamma$ in a drift, or $\gamma/\sqrt{1+K^{2}/2}$ in an undulator)
-* $\rho(\mathbf r_{\perp})$ — normalised transverse density ($\int \rho\ d^{2} \mathbf r_{\perp}=1$)
+For $a,b>0$, set $q=b^2/(4a)$. Insert the integral representation
+$K_0(br)=\tfrac12\int_0^\infty e^{-t-b^2r^2/(4t)}\,dt/t$.
+Integrating the Gaussian over $r$ first gives
 
-### 2. Change of Variables
-We define a new set of variables:
 $$
-\mathbf s = \mathbf r’{\perp} - \mathbf r’’{\perp},\qquad
-\mathbf u = \mathbf r’’{\perp}
-$$
-The Jacobian of this transformation is unity, so $d^{2}\mathbf r’{\perp}\ d^{2}\mathbf\  r’’_{\perp} = d^{2}\mathbf s\  d^{2}\mathbf u$. Because the integration kernel only depends on the distance $|\mathbf s|$, the $\mathbf u$‑integration can be performed first, yielding the auto-convolution of the transverse density:
-$$
-[\rho*\rho](\mathbf s) \equiv \int d^{2}\mathbf u\  \rho(\mathbf u+\mathbf s) \rho(\mathbf u)
-$$
-The impedance expression consequently simplifies to:
-$$
-\frac{4\pi Z(k)}{Z_{0}} = \frac{2 i k}{\gamma_{z}^{2}} \int d^{2}\mathbf s\ [\rho*\rho](\mathbf s)\ K_{0}\left( \frac{k |\mathbf s|}{\gamma_{z}} \right)
-$$
-For an axially symmetric beam, we can write $s\equiv|\mathbf s|$ and integrate over the radial coordinate using $d^{2}\mathbf s = 2\pi s\ ds$.
-
-### 3. Insert a Gaussian Profile
-For a round Gaussian profile with an RMS size of $\sigma_{\perp}$:
-$$
-\rho(r)=\frac{1}{2\pi\sigma_{\perp}^{2}}\ \exp \left(-\frac{r^{2}}{2\sigma_{\perp}^{2}}\right)
-$$
-Its auto-convolution is another Gaussian with doubled variance ($2\sigma_\perp^2$):
-$$
-[\rho*\rho](s)=\frac{1}{4\pi\sigma_{\perp}^{2}}\ \exp \left(-\frac{s^{2}}{4\sigma_{\perp}^{2}}\right)
-$$
-Substituting this into the impedance formula gives:
-$$
-\frac{4\pi\ Z(k)}{Z_{0}}
-= \frac{2 i k}{\gamma_{z}^{2}}
-\int_{0}^{\infty}  (2\pi s\ ds)\ 
-\frac{1}{4\pi\sigma_{\perp}^{2}}
-\exp\left(-\frac{s^{2}}{4\sigma_{\perp}^{2}}\right)
-K_{0}\left(\frac{k s}{\gamma_{z}}\right)
+\int_0^\infty r e^{-a r^2}K_0(br)\,dr
+=\frac{1}{4a}\int_0^\infty \frac{e^{-t}}{t+q}\,dt
+=\frac{e^q E_1(q)}{4a}.
 $$
 
-### 4. Evaluate the Remaining 1D Integral
-The integral can be evaluated using a standard form (detailed in **Appendix A**). With $a=1/(4\sigma_{\perp}^{2})$ and $b=k/\gamma_{z}$, we use the identity:
-$$
-\int_{0}^{\infty} x\ e^{-a x^{2}} K_{0}(b x)\ dx = -\frac{1}{4a}\ \exp\left(\frac{b^{2}}{4a}\right) \operatorname{Ei}\left( -\frac{b^{2}}{4a} \right)
-$$
-After substituting for $a$ and $b$ and simplifying, we arrive at the final expression for the impedance.
+Taking $a=1/(4\sigma_\perp^2)$ and $b=k/\gamma$ gives $q=X$. For a witness fixed on axis, use the source density $\rho(r)$ in place of $C(r)$. Its variance per plane is $\sigma_\perp^2$ and the resulting argument is $X/2$, as in Venturini's on-axis calculation. [NIST DLMF, integral representation of the modified Bessel function](https://dlmf.nist.gov/10.32#E10) · [Venturini, LBNL-63111, Eq. 15](https://www.osti.gov/servlets/purl/927331)
 
-### 5. Cross-check with Venturini (2008) [4]
-
-The Venturini formula for LSC impedance can be found in Eq. (15) of [3] and looks foolowing:
-$$
-Z_{\mathrm V}(k) = -\frac{i\ Z_{0}\ k}{4\pi\ \gamma^{2}}\ \exp \left(\frac{X}{2}\right)\operatorname{Ei} \left(-\frac{X}{2}\right), 
-\quad \text{with } X=(k\sigma_{\perp}/\gamma_{z})^{2}
-$$
-remebering that $\operatorname{Ei}(x) = - \operatorname{Ei}(-x)$
-As we can see, the arguments in the `exp()` and `Ei()` functions have a factor of 1/2 compared to the result derived from [1], accounting for the discrepancy.
 </details>
 
----
+## Uniform transverse density
 
-## LSC Impedance for a Uniform (Step-Profile) Beam
-
-An alternative model is provided for a beam with a uniform transverse density (a step-profile) inside a radius $r_b$, as described in [5]:
-$$
-Z(k) = \frac{i Z_0 c}{4\pi k r_b^2} \left[ 1 - \frac{2 k r_b}{\gamma} K_1\left(\frac{k r_b}{\gamma} \right) \right]
-$$
-where $ K_1 $ is the modified Bessel function of the second kind. This model is used in the code if `self.step_profile = True`.
-
-
----
-
-## Wake Potential Calculation & Implementation Notes
-
-The longitudinal wake potential \( V(s) \), representing the energy kick due to longitudinal space charge (LSC), is computed in Ocelot as a convolution of the beam current profile \( I(s) \) with the wake function \( W(s) \):
+With `step_profile=True`, Ocelot uses the on-axis longitudinal field of a uniform circular beam in free space. For a disk of physical radius $r_b$, the impedance per metre in a drift is
 
 $$
-V(s) = \int_{-\infty}^{\infty} W(s - s')\, I(s')\, ds'
+Z'(k)=\frac{i Z_0}{\pi k r_b^2}\left[1-xK_1(x)\right],
+\qquad x=\frac{k r_b}{\gamma}.
 $$
 
-In practice, Ocelot computes this convolution efficiently using FFT-based methods in the frequency domain:
+Here $K_1$ is the modified Bessel function of the second kind. For a uniform disk, $r_b=2\sigma_x=2\sigma_y$, so the same denominator written in terms of the one-plane rms size is $4\pi k\sigma_x^2$. Tracking applies the on-axis kick to every particle at the same arrival coordinate. [Venturini, Eq. (4)](https://doi.org/10.1103/PhysRevSTAB.11.034401)
 
-- **Compute the Fourier transforms**:
-  
-$$
-I(\omega) = \int_{-\infty}^{\infty} I(s)\, c\, e^{i \omega s/c}\, ds,\quad W(\omega) = Z(\omega)
-$$
+For example, at $\gamma=100$, $r_b=1$ mm and $k=10^5$ m$^{-1}$, the imaginary part of the impedance is 477.38 Ω/m. Earlier implementations with $4 k r_b^2$ in the denominator give a smaller result. For identical beam parameters and current profile, the corrected uniform-beam impedance and single-step kick are larger by $4/\pi$ (about 27.3%).
 
-- **Perform the convolution in frequency domain**:
+Tracking estimates the transverse dimensions within the slice selected by `bounds`. For the Gaussian kernel it averages the horizontal and vertical rms sizes. For the uniform kernel it takes half the smaller of the two full transverse spans. A few outliers in that slice can change the inferred disk radius.
 
-$$
-V(\omega) = Z(\omega) \cdot I(\omega)
-$$
+## Planar undulators
 
-- **Obtain the wake potential via inverse Fourier transform**:
+Reference [2] derives the undulator impedance for modulation wavelengths well above resonance, sufficiently far downstream of the undulator entrance and with a chamber wide compared with the field. The longitudinal Lorentz factor in its planar-undulator theory is $\gamma_z\simeq\gamma/\sqrt{1+K^2/2}$. Ocelot evaluates both drift kernels with the beam Lorentz factor $\gamma$ and scales the resulting impedance over a kick by $1+K_{\max}^2 f/2$. Here $f$ is the sampled fraction of the kick interval occupied by a nonzero planar-undulator field and $K_{\max}$ is the maximum sampled strength over that interval. The arguments $X$ and $x$ retain the drift value. Elements with both `Kx` and `Ky` nonzero do not contribute to this multiplier.
 
-$$
-V(s) = \frac{1}{2\pi c} \int_{-\infty}^{\infty} V(\omega)\, e^{-i \omega s/c}\, d\omega
-$$
+## From impedance to energy kick
 
-The result \( V(s) \) is interpolated onto the particle positions and applied as a longitudinal momentum kick.
-
----
+Ocelot smooths the bunch current on a grid in arrival coordinate $\tau=c\,\Delta t$ [m], zero-pads the profile, and forms its spectrum using sample spacing $\Delta t=\Delta\tau/c$. It multiplies that spectrum by the impedance accumulated over the kick and transforms it back. The kick scales with the bunch charge. Ocelot interpolates the energy change $\Delta E$ at each particle's $\tau$ and increments its sixth coordinate by $\Delta E/(p_0 c)$. The code models a longitudinal kick. The transverse beam dimensions enter the impedance calculation.
 
 ## References
 1. [G. Geloni et al, Longitudinal wake field for an electron beam accelerated through an ultrahigh field gradient. NIM A 578 (2007) 34-46.](https://arxiv.org/abs/physics/0612077)
@@ -184,66 +92,6 @@ The result \( V(s) \) is interpolated onto the particle positions and applied as
 
 ---
 
-<details>
-<summary><b>Appendix A: Detailed Evaluation of the Integral (click to expand)</b></summary>
-
-Here we show the evaluation of the integral
-$$
-\int_0^\infty x\, e^{-a x^2} K_0(b x)\, dx
-$$
-using identities from [**Gradshteyn & Ryzhik, 7th Edition**](https://ia800603.us.archive.org/8/items/GradshteinI.S.RyzhikI.M.TablesOfIntegralsSeriesAndProducts/Gradshtein_I.S.%2C_Ryzhik_I.M.-Tables_of_integrals%2C_series_and_products.pdf).
-
-### Step 1: Use of Integral Identity (G&R 6.631, Eq. 3)
-
-From **Gradshteyn & Ryzhik, 7th Ed., 6.631(3)**, for $ \Re(\mu) > |\Re(\nu)| - 1 $:
-$$
-\int_0^\infty x^\mu e^{-\alpha x^2} K_\nu(\beta x) dx = \frac{1}{2} \alpha^{-\frac{\mu+1}{2}} \Gamma\left( \frac{1+\nu+\mu}{2} \right) \Gamma\left( \frac{1-\nu+\mu}{2} \right) \exp\left( \frac{\beta^2}{8\alpha} \right) W_{-\frac{\mu}{2},\, \frac{\nu}{2}} \left( \frac{\beta^2}{4\alpha} \right)
-$$
-Applying this to our case, we set $\mu=1$ and $\nu=0$:
-$$
-\int_0^\infty x\, e^{-a x^2} K_0(b x)\, dx = \frac{1}{2a} \Gamma(1)\Gamma(1) \exp\left( \frac{b^2}{8a} \right) W_{-\frac{1}{2},\, 0} \left( \frac{b^2}{4a} \right)
-$$
-
-### Step 2: Relation of Whittaker Function to Exponential Integral (G&R 9.220, Eq. 4)
-From **G&R 9.220(4)**, the Whittaker function $W_{\kappa, \mu}(z)$ has a special relation to the exponential integral $\operatorname{Ei}(-z)$ for certain indices:
-$$
-W_{-\frac{1}{2}, 0}(z) = \sqrt{\frac{z}{\pi}} K_0\left( \frac{z}{2} \right) \quad \text{... (this is not the path we want, let's find a direct one to Ei)}
-$$
-A more direct relationship is via **G&R 8.359(2)**:
-$$
-\operatorname{Ei}(-x) = - e^{-x/2} \sqrt{\frac{\pi}{x}} W_{-1/2, 0}(x)
-$$
-Rearranging for $W_{-1/2, 0}(x)$ gives:
-$$
-W_{-1/2, 0}(x) = -e^{x/2} \sqrt{\frac{x}{\pi}} \operatorname{Ei}(-x)
-$$
-This seems overly complex. A simpler relation is often used: The integral in question is a known Laplace transform. A more direct identity for the original integral is often cited, effectively combining these steps. Let's use the final result which can be proven by these steps:
-$$
-W_{-1/2,\, 0} (z) = \sqrt{z} e^{z/2} \int_z^\infty \frac{e^{-t}}{t} dt = - \sqrt{z} e^{z/2} \operatorname{Ei}(-z)
-$$
-Let's substitute this back into our result from Step 1.
-$$
-\int_0^\infty x e^{-ax^2} K_0(bx) dx = \frac{1}{2a} \exp\left( \frac{b^2}{8a} \right) \left[ - \sqrt{\frac{b^2}{4a}} \exp\left(\frac{b^2}{8a}\right) \operatorname{Ei}\left(-\frac{b^2}{4a}\right) \right]
-$$
-This seems to add an extra term. Let's simplify and re-verify the identity.
-
-**Correction & Direct Path**: The integral is a standard result, often listed directly. The result stated in your original document is correct. Let's confirm it.
-
-Starting again from a cleaner source or a verified table, the definite integral is:
-$$
-\int_0^\infty x e^{-ax^2} K_0(bx) dx = \frac{1}{4a} \exp\left(\frac{b^2}{4a}\right) \Gamma\left(0, \frac{b^2}{4a}\right) = -\frac{1}{4a} \exp\left(\frac{b^2}{4a}\right) \operatorname{Ei}\left(-\frac{b^2}{4a}\right)
-$$
-where $\Gamma(0, z)$ is the incomplete Gamma function, and $\operatorname{E_1}(z) = \Gamma(0, z)$, and $\operatorname{Ei}(-z) = -\operatorname{E_1}(z)$.
-
-This confirms the final result without needing the complicated intermediate Whittaker function steps, which can be prone to error if the wrong identity is chosen. The core identity is correct.
-$$
-\boxed{ \int_0^\infty x\, e^{-a x^2} K_0(b x)\, dx = -\frac{1}{4a} \exp\left( \frac{b^2}{4a} \right) \operatorname{Ei} \left( -\frac{b^2}{4a} \right) }
-$$
-This direct approach is often preferred for clarity in documentation.
-
-</details>
-
-
 # LSC Class: API & Usage Reference
 
 The `LSC` class simulates the **Longitudinal Space Charge (LSC)** effect on a particle bunch. As a [`PhysProc`](https://www.ocelot-collab.com/docs/docu/physics-processes/phys-proc) (Physical Process), it integrates into the Ocelot tracking framework to apply LSC-induced energy kicks at specified intervals along the beamline.
@@ -252,7 +100,7 @@ The `LSC` class simulates the **Longitudinal Space Charge (LSC)** effect on a pa
 ### Key Features
 
 *   **Two Physical Models**: Supports both a round Gaussian beam and a uniform (step-profile) beam model.
-*   **Undulator Support**: Correctly calculates LSC impedance in both drift spaces and undulators by using an effective longitudinal Lorentz factor, $\gamma_z$.
+*   **Undulator Support**: Scales the drift impedance with the sampled planar-undulator strength and filling fraction.
 
 ---
 
@@ -271,9 +119,9 @@ class LSC(PhysProc):
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `step` | `int` | `1` | The interval of elements at which the LSC kick is applied in [`Navigator`](https://www.ocelot-collab.com/docs/docu/OCELOT%20fundamentals/navigator).unit_step. |
-| `step_profile`| `bool` | `False` | If `True`, use the uniform (step-profile) beam model. If `False`, use the default Gaussian model. |
-| `smooth_param`| `float` | `0.1` | Smoothing factor for the kernel density estimation of the current profile. The effective standard deviation is `std_kernel = smooth_param * std_bunch`. |
+| `step` | `int` | `1` | Number of Navigator unit steps per nominal LSC kick interval. |
+| `step_profile`| `bool` | `False` | Select the on-axis field of a uniform disk (`True`) or the transverse average for a round Gaussian beam (`False`). |
+| `smooth_param`| `float` | `0.1` | Gaussian smoothing factor for the gridded current profile. The effective standard deviation is `std_kernel = smooth_param * std_bunch`. |
 | `bounds` | `list` | `[-0.4, 0.4]`| A `[min, max]` list defining the bunch slice (in units of `sigma_tau` - bunch length) used for calculating the transverse beam size. |
 
 ---
@@ -309,7 +157,7 @@ Scans the accelerator lattice to create an undulator strength K(s) profile. This
 **Returns:**
 - `None`
 
-> ⚠️ **Note**: The `prepare()` method must be called before tracking if your lattice contains undulators. It builds the $K(s)$ map needed to compute $\gamma_z(s)$ correctly. It is done automatically when you add physics process to [Navigator](https://www.ocelot-collab.com/docs/docu/OCELOT%20fundamentals/navigator/) `Navigator.add_physics_proc(...)` or `navi.reset_position()` 
+> ⚠️ **Note**: The `prepare()` method must be called before tracking if your lattice contains undulators. It builds the $K(s)$ profile used to scale the drift impedance. It is done automatically when you add physics process to [Navigator](https://www.ocelot-collab.com/docs/docu/OCELOT%20fundamentals/navigator/) `Navigator.add_physics_proc(...)` or `navi.reset_position()`
 
 ---
 ### Physics Calculation Methods
@@ -325,7 +173,7 @@ Calculates the LSC impedance for a beam with a **round Gaussian** transverse pro
 - `gamma` (`float`): Relativistic Lorentz factor.
 - `sigma` (`float`): Transverse RMS beam size [m].
 - `w` (`ndarray`): Array of angular frequencies (ω) [rad/s].
-- `dz` (`float`): Length of the element [m].
+- `dz` (`float`): Length of the integration step [m].
 
 **Returns:**
 - `ndarray`: Complex longitudinal impedance `Z(ω)` in Ohms.
@@ -335,13 +183,13 @@ Calculates the LSC impedance for a beam with a **round Gaussian** transverse pro
 <details>
 <summary><code>imp_step_lsc(gamma, rb, w, dz)</code></summary>
 <div>
-Calculates the LSC impedance for a beam with a **uniform (step-profile)** transverse profile.
+Returns the on-axis impedance of a **uniform circular beam** over the integration step.
 
 **Parameters:**
 - `gamma` (`float`): Relativistic Lorentz factor.
-- `rb` (`float`): Transverse beam radius [m].
+- `rb` (`float`): Physical disk radius [m].
 - `w` (`ndarray`): Array of angular frequencies (ω) [rad/s].
-- `dz` (`float`): Length of the element [m].
+- `dz` (`float`): Length of the integration step [m].
 
 **Returns:**
 - `ndarray`: Complex longitudinal impedance `Z(ω)` in Ohms.
@@ -355,11 +203,11 @@ Computes the LSC wakefield for a given bunch profile. This function performs the
 
 **Parameters:**
 - `s` (`ndarray`): Longitudinal coordinates [m].
-- `bunch` (`ndarray`): Normalized longitudinal current profile.
+- `bunch` (`ndarray`): Longitudinal current divided by bunch charge and the speed of light, $I/(Qc)$ [m$^{-1}$].
 - ...and other beam/lattice parameters (`gamma`, `sigma`, `K_max`, etc.).
 
 **Returns:**
-- `ndarray`: The wake potential `W(s)` in Volts.
+- `ndarray`: Wake potential per unit bunch charge [V/C] for the normalized input profile.
 </div>
 </details>
 
@@ -390,15 +238,23 @@ Uses:
 
 
 ```python
-from ocelot import *
-from ocelot.gui import *
+import matplotlib.pyplot as plt
+from ocelot.cpbd.beam.core import Twiss
+from ocelot.cpbd.elements.drift import Drift
+from ocelot.cpbd.elements.marker import Marker
+from ocelot.cpbd.elements.quadrupole import Quadrupole
+from ocelot.cpbd.elements.undulator import Undulator
+from ocelot.cpbd.magnetic_lattice import MagneticLattice
+from ocelot.cpbd.optics import twiss
+from ocelot.gui.accelerator import plot_opt_func
+
 
 # Define initial Twiss parameters
 tws0 = Twiss(
-    beta_x=6.6, 
-    beta_y=16.4, 
-    emit_xn=0.5e-6, 
-    emit_yn=0.5e-6, 
+    beta_x=6.6,
+    beta_y=16.4,
+    emit_xn=0.5e-6,
+    emit_yn=0.5e-6,
     E=1  # GeV
 )
 
@@ -433,6 +289,9 @@ plt.show()
 
 
 ```python
+from ocelot.cpbd.navi import Navigator
+from ocelot.cpbd.sc import LSC
+
 # Instantiate the LSC physics process with step = 1 in [Navigator.unit_step]
 lsc = LSC(step=1)
 
@@ -447,10 +306,13 @@ Uses:
 
 
 ```python
+from ocelot.cpbd.beam.generator import generate_parray
+from ocelot.gui.accelerator import show_e_beam
+
 # Generate a Gaussian bunch based on the defined Twiss parameters
 parray_init = generate_parray(
-    sigma_tau=3e-6,     # bunch length (s)
-    sigma_p=1e-4,       # relative momentum spread
+    sigma_tau=3e-6,     # rms arrival coordinate c Δt [m]
+    sigma_p=1e-4,       # rms uncorrelated ΔE/(p₀c)
     chirp=0.01,         # Linear energy chirp (unitless). Applies a correlation: p_i_final = p_i_initial + chirp * tau_i / sigma_tau. Applied only if sigma_tau is not zero.
     charge=250e-12,     # 250 pC
     nparticles=200000,  # number of particles
@@ -475,6 +337,10 @@ show_e_beam(p_array=parray_init, nfig="start")
 
 
 ```python
+import matplotlib.pyplot as plt
+from ocelot.cpbd.track import track
+from ocelot.gui.accelerator import show_e_beam
+
 parray = parray_init.copy()
 track(lat, p_array=parray, navi=navi)
 
@@ -483,7 +349,7 @@ show_e_beam(p_array=parray, nfig="end (K=0)")
 plt.show()
 ```
 
-    z = 8.999999999999984 / 9.0. Applied: LSCCC
+    z = 8.999999999999984 / 9.0. Applied: LSC
 
 
     
@@ -496,10 +362,14 @@ plt.show()
 
 
 ```python
+import matplotlib.pyplot as plt
+from ocelot.cpbd.track import track
+from ocelot.gui.accelerator import show_e_beam
+
 # Modify the undulator K value
 u.Kx = 4.0  # closed undulator
 
-# Reset navigator to initial position. 
+# Reset navigator to initial position.
 navi.reset_position()
 
 # Copy the initial bunch and track again
@@ -511,7 +381,7 @@ show_e_beam(p_array=parray, nfig="end (K=4)")
 plt.show()
 ```
 
-    z = 8.999999999999984 / 9.0. Applied: LSCCC
+    z = 8.999999999999984 / 9.0. Applied: LSC
 
 
     
@@ -527,22 +397,28 @@ You can still track the bunch through a lattice with K ≠ 0, but space charge f
 
 
 ```python
+import matplotlib.pyplot as plt
+from ocelot.cpbd.navi import Navigator
+from ocelot.cpbd.sc import SpaceCharge
+from ocelot.cpbd.track import track
+from ocelot.gui.accelerator import show_e_beam
+
 u.Kx = 4
 # Instantiate the Space Charge physics process with step = 1 in [Navigator.unit_step]
 sc = SpaceCharge(step=1)
 
 # Set up the navigator for tracking with a step size of 0.1 m
 navi = Navigator(lat, unit_step=0.1)
-navi.add_physics_proc(sc, m1, m2)  # Apply LSC between m1 and m2
+navi.add_physics_proc(sc, m1, m2)  # Apply 3D space charge between m1 and m2
 parray = parray_init.copy()
 track(lat, p_array=parray, navi=navi)
 
 # Visualize the final bunch
-show_e_beam(p_array=parray, nfig="end (K=0)")
+show_e_beam(p_array=parray, nfig="3D space charge (K=4)")
 plt.show()
 ```
 
-    z = 8.999999999999984 / 9.0. Applied: SpaceChargeee
+    z = 8.999999999999984 / 9.0. Applied: SpaceCharge
 
 
     

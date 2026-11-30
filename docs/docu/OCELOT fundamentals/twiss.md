@@ -4,10 +4,10 @@ title: Twiss
 description: Twiss class
 ---
 
-# [Twiss](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/beam.py#L46) Class
+# [Twiss](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/beam/core.py#L18) Class
 
 ## Description:
-The [`Twiss`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/beam.py#L46) class serves as a container for Twiss parameters, which are used to describe the phase space properties of a beam in a storage ring or accelerator. The class supports the calculation of the Twiss parameters, tracking them through a lattice, and updating them as the beam passes through various optical elements.
+The [`Twiss`](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/beam/core.py#L18) class serves as a container for Twiss parameters, which are used to describe the phase space properties of a beam in a storage ring or accelerator. The class supports the calculation of the Twiss parameters, tracking them through a lattice, and updating them as the beam passes through various optical elements.
 
 ### Attributes:
 - **emit_x** (`float`): Horizontal beam emittance.
@@ -80,9 +80,9 @@ The [`Twiss`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/be
 
 The two optics modes are explicit:
 
-- [`twiss`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/optics.py)
+- [`twiss`](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/optics.py#L270)
   propagates known initial Twiss parameters through a magnetic lattice.
-- [`periodic_twiss`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/optics.py)
+- [`periodic_twiss`](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/optics.py#L343)
   calculates a periodic initial solution and propagates it through the lattice.
 
 Both return one `Twiss` object per requested longitudinal position, or a pandas

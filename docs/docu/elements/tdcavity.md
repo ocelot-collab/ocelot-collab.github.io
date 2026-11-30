@@ -47,9 +47,7 @@ tds = TDCavity(l=0.1, freq=3e9, phi=0.0, v=0.01)  # 10 cm, S-band, 0 phase, 10 M
   V_{\text{segment}} = v \cdot \frac{z}{l}
   $$
 - **`freq` (float)**: Operating RF frequency [Hz].
-- **`phi` (float)**: RF phase [degrees]. Conventionally:
-  - $\phi = 0^\circ$: zero-crossing (maximum transverse kick)
-  - $\phi = 90^\circ$: on-crest (maximum energy gain for accelerating cavities)
+- **`phi` (float)** gives the RF phase in degrees. At $0^\circ$ the deflecting voltage crosses zero and the linear streaking slope $R_{25}=-K\cos\phi$ has maximum magnitude. At $90^\circ$ that slope vanishes. The centered linear map has no phase-dependent constant transverse kick. An accelerating `Cavity` uses $\Delta E_{\rm ref}=v\cos\phi$, with maximum gain at $0^\circ$ for positive $v$.
 - **`tilt` (float, optional)**: Rotation angle in the transverse plane around the beam axis [rad]. A value of 0 implies horizontal kick; $\pi/2$ gives vertical.
 - **`eid` (str, optional)**: Element identifier.
 
@@ -64,7 +62,7 @@ The `TDCavity` element generates a $6 \times 6$ transfer matrix $R$ that describ
 Ocelot uses the following 6D phase space convention:
 
 $$
-(x, \quad x' = \frac{p_x}{p_0}), \quad (y, \quad y' = \frac{p_y}{p_0}), \quad (\tau = c\Delta t, \quad \delta = \frac{\Delta E}{p_0 c})
+(x, \quad P_x = \frac{p_x}{p_0}), \quad (y, \quad P_y = \frac{p_y}{p_0}), \quad (\tau = c\Delta t, \quad \delta = \frac{\Delta E}{p_0 c})
 $$
 
 In code, the 6th coordinate is often labeled `p`, but here we use $\delta$ to clearly denote the relative energy deviation.
@@ -101,12 +99,12 @@ $$
 
 Where:
 
-- $K = \dfrac{V_{\text{seg}} \cdot k_0}{p_0 c}$ — normalized TDS strength (dimensionless)
+- $K = \dfrac{V_{\text{seg}} \cdot k_0}{p_0 c}$ — normalized TDS strength [$\mathrm{m}^{-1}$], using the numerical electron energy gain in GeV corresponding to the peak segment voltage in GV
 - $k_0 = \dfrac{2\pi f}{c}$ — RF wavenumber [1/m]
 - $p_0 c = m_e c^2 \sqrt{\gamma^2 - 1}$ — reference momentum-energy [GeV]
 - $\gamma = \dfrac{E_{\text{ref}}}{m_e c^2}$ — Lorentz factor
 
-The matrix is later rotated if a `tilt` is applied.
+The matrix is later rotated if a `tilt` is applied. The zero-offset example uses the paraxial transverse coordinates of the linear map.
 
 ---
 
@@ -114,16 +112,16 @@ The matrix is later rotated if a `tilt` is applied.
 
 Due to the **Panofsky–Wenzel theorem**, a transverse deflecting field with time (or longitudinal position) dependence must be accompanied by a longitudinal field component depending on transverse coordinates. This results in an **induced energy deviation** across the bunch [[1](https://accelconf.web.cern.ch/d07/papers/tupb32.pdf), [2](https://epaper.kek.jp/d09/papers/tupb44.pdf)].
 
-The relative energy deviation of the **central slice ($\tau = 0$)** at the cavity exit is:
+For particles at $\tau_0=0$ at the entrance, the last row of the map gives the exit energy coordinate
 
 $$
-\delta_f = \delta_0 + R_{61} x_0 + R_{62} x_0' + R_{66} \delta_0
+\delta_f = R_{61} x_0 + R_{62} P_{x0} + R_{66} \delta_0 .
 $$
 
 With $R_{66} = 1$ and defining $a = K \cos\phi$, we get:
 
 $$
-\Delta \delta = \delta_f - \delta_0 = a x_0 + \frac{z}{2} a x_0'
+\Delta \delta = \delta_f - \delta_0 = a x_0 + \frac{z}{2} a P_{x0}
 $$
 
 So the new energy deviation becomes:
@@ -141,20 +139,20 @@ $$
 $$
 
 Assuming:
-- $\langle x_0 \rangle = \langle x_0' \rangle = \langle \delta_0 \rangle = 0$ - the beam does not have any offsets.
-- $\langle \delta_0 x_0 \rangle = \langle \delta_0 x_0' \rangle = 0$ - there are no correlations in the beam between energy and transverse coordinates.
+- $\langle x_0 \rangle = \langle P_{x0} \rangle = \langle \delta_0 \rangle = 0$ - the beam does not have any offsets.
+- $\langle \delta_0 x_0 \rangle = \langle \delta_0 P_{x0} \rangle = 0$ - there are no correlations in the beam between energy and transverse coordinates.
 
 We obtain:
 
 $$
-\sigma_\delta^2(z) = \langle \delta_0^2 \rangle + a^2 \langle x_0^2 \rangle + z a^2 \langle x_0 x_0' \rangle + \frac{z^2 a^2}{4} \langle (x_0')^2 \rangle
+\sigma_\delta^2(z) = \langle \delta_0^2 \rangle + a^2 \langle x_0^2 \rangle + z a^2 \langle x_0 P_{x0} \rangle + \frac{z^2 a^2}{4} \langle (P_{x0})^2 \rangle
 $$
 
 ### Using Twiss Parameters:
 
 - $\langle x_0^2 \rangle = \varepsilon_x \beta_x$
-- $\langle x_0 x_0' \rangle = -\varepsilon_x \alpha_x$
-- $\langle (x_0')^2 \rangle = \varepsilon_x \gamma_x^{\text{Twiss}}$
+- $\langle x_0 P_{x0} \rangle = -\varepsilon_x \alpha_x$
+- $\langle (P_{x0})^2 \rangle = \varepsilon_x \gamma_x^{\text{Twiss}}$
 
 Then the induced energy spread from the TDS becomes:
 
@@ -193,9 +191,6 @@ The `TDCavity` provides a time-dependent transverse kick to the beam. According 
 import numpy as np
 from ocelot.cpbd.elements import TDCavity
 
-import numpy as np
-from ocelot.cpbd.elements import TDCavity
-
 # Create a TDCavity element: 1 meter long, S-band frequency, 0° phase, 30 MV voltage
 tds = TDCavity(l=1.0, freq=3e9, phi=0.0, v=0.03)
 
@@ -231,8 +226,14 @@ If you're interested in more details about how the TDS works and its impact on b
 
 
 ```python
-from ocelot import *
-from ocelot.gui import *
+import matplotlib.pyplot as plt
+from ocelot.cpbd.beam.core import Twiss
+from ocelot.cpbd.beam.generator import generate_parray
+from ocelot.cpbd.elements.drift import Drift
+from ocelot.cpbd.elements.quadrupole import Quadrupole
+from ocelot.cpbd.magnetic_lattice import MagneticLattice
+from ocelot.cpbd.track import track
+
 # Define TDS and lattice
 tds = TDCavity(l=1.0, freq=3e9, phi=0.0, v=0.03)
 d = Drift(l=1.0)
@@ -285,39 +286,37 @@ plt.show()
 
 ## 3. Slice Energy Spread Growth Due to TDS
 
-In this example, we illustrate how the Transverse Deflecting Structure (TDS) increases the **slice energy spread** due to the Panofsky-Wenzel effect, and compare the result with the analytical prediction derived earlier.
+In this example, we illustrate how the Transverse Deflecting Structure (TDS) increases the **slice energy spread** due to the Panofsky–Wenzel effect, and compare the result with the analytical prediction derived earlier.
 
-> 📌 **Note:** The slice energy spread should be evaluated in a **narrow time window around** $\tau = 0$, as assumed in the derivation above. This ensures the comparison with theory is valid.
-
+Select the particles in a narrow time window at the cavity entrance, then measure the same particles immediately downstream. The analytical expression assumes vanishing entrance time offset and no initial energy–transverse correlations. A finite time window retains a small contribution from the fifth column of the energy row.
 
 ```python
-SIGMA_P = 1e-4
-# Generate fresh distribution without triangular shape
-parray = generate_parray(tws=tws0, charge=250e-12, sigma_p=1e-4,
-                         chirp=0, sigma_tau=SIGMA_P, nparticles=500_000)
+from ocelot.common.globals import speed_of_light
+from ocelot.cpbd.elements import Marker
 
-# Track through lattice
-track(lat, parray)
+# A finite sample of particles in a narrow entrance-time slice.
+np.random.seed(73)
+sigma_p = 1e-4                 # rms uncorrelated energy coordinate
+sigma_tau = 1e-4               # Gaussian rms arrival coordinate [m]
+parray = generate_parray(tws=tws0, charge=250e-12, sigma_p=sigma_p,
+                         chirp=0, sigma_tau=sigma_tau, nparticles=500_000)
+central = np.abs(parray.tau()) < 0.05 * sigma_tau
 
-# Compute energy spread from particle distribution in a small slice
-sigma_p_measured = np.sqrt(parray.get_twiss(bounds=[-0.1, 0.1]).pp)
-print(f"Measured σ_p from slice: {sigma_p_measured:.3e}")
-
-# Analytical estimate using Panofsky-Wenzel formulation
-Ktds = tds.v * 2 * np.pi * tds.freq / (parray.E * speed_of_light)
-sigma_E_tds = Ktds * np.cos(tds.phi) * np.sqrt(
-    tws0.emit_x * (tws0.beta_x - tds.l * tws0.alpha_x + (tds.l**2 / 4) * tws0.gamma_x)
+deflector = TDCavity(l=1.0, freq=3e9, phi=30.0, v=0.03)
+strength = deflector.v * 2 * np.pi * deflector.freq / (parray.p0c * speed_of_light)
+a = strength * np.cos(np.deg2rad(deflector.phi))  # inverse metres
+variance_x = tws0.emit_x * (
+    tws0.beta_x - deflector.l * tws0.alpha_x + deflector.l**2 * tws0.gamma_x / 4
 )
-sigma_total = np.sqrt((SIGMA_P)**2 + sigma_E_tds**2)
+sigma_total = np.sqrt(sigma_p**2 + a**2 * variance_x)
 
-print(f"Analytical σ_p after TDS: {sigma_total:.3e}")
-
+track(MagneticLattice([deflector, Marker()]), parray, calc_tws=False, print_progress=False)
+sigma_measured = np.std(parray.p()[central])
+print(f"Tracked rms energy coordinate: {sigma_measured:.3e}")
+print(f"Analytical rms energy coordinate: {sigma_total:.3e}")
 ```
-```python
-    [INFO    ] Twiss parameters have priority. sigma_{x, px, y, py} will be redefined
 
-
-    z = 11.599999999999998 / 11.599999999999998. Applied:
-    Measured σ_p from slice: 1.734e-04
-    Analytical σ_p after TDS: 1.735e-04
+```text
+Tracked rms energy coordinate: 1.587e-04
+Analytical rms energy coordinate: 1.583e-04
 ```

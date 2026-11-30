@@ -119,6 +119,16 @@ CSR supports unequal particle charges. It requires at least two particles with f
 
 The previously unused constructor options `filter_order`, `n_mesh`, and `debug` have been removed. Passing them raises `TypeError`. Use `pict_debug` for wake plots and Python logging for diagnostic messages. `SaferCSR` accepts the same CSR keyword arguments, in addition to its validity-check settings.
 
+### Transverse-size validity check
+
+The one-dimensional CSR model represents the bunch by its longitudinal charge density on a reference trajectory. In a bend with local radius $R$, its line-charge approximation assumes a small Derbenev coefficient
+
+$$
+\kappa = \frac{\sigma_\perp}{(R\sigma_z^2)^{1/3}} \ll 1 .
+$$
+
+`SaferCSR` (from `ocelot.cpbd.csr`) estimates $\sigma_z=\beta_0\,\mathrm{std}(\tau)$ and uses the horizontal or vertical rms size according to which transverse tangent component changes most between the neighboring trajectory points. At points of zero bending angle it skips the curvature check. By default it logs a warning for $\kappa>0.5$ or when $\sigma_z<9.9\,\sigma_{\min}$, where $\sigma_{\min}$ is the `sigma_min` setting. The limits are adjustable through `derbenev_criterion` and `sigma_min_factor`. Set `apply_kick=False` to run these checks during tracking with the CSR kick disabled. The warnings identify cases for closer study. Accuracy at a particular operating point requires comparison with a suitable reference and numerical convergence tests.
+
 ### Methods:
 
 #### `__init__(self, **kw)`

@@ -4,63 +4,42 @@ title: Beam Analysis
 description: Beam Analysis
 ---
 
-# [Beam Analysis](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/physics_proc.py#L551)
+# Beam modulation diagnostics
 
-This section provides documentation for the [`BeamAnalysis`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/physics_proc.py#L551) class, which is used to analyze the properties of a particle beam. The class performs beam diagnostics such as bunching, energy, and transverse beam sizes, and saves the analysis results to a file.
+`BeamAnalysis(filename)` measures a modulated bunch at each sampling position. The analysis window extends `nlambdas * lambda_mod` on either side of the mean arrival-time coordinate $\tau$. The defaults are four wavelengths on each side and a modulation wavelength of 1 µm. Choose a wavelength and a particle count that resolve the modulation in this window.
 
----
+The fit models the dimensionless relative energy deviation as
+$p(\tau)=A\sin(2\pi\tau/\lambda_{\rm mod}+\phi)+d+g\tau$.
+A separate Fourier calculation uses the longitudinal density in the same window, smoothed with an rms width of $\lambda_{\rm mod}/5$, to obtain the bunching factor.
 
-## BeamAnalysis Class
+`finalize()` writes seven rows of whitespace-separated numbers. Each column corresponds to one call to `apply()`.
 
-The `BeamAnalysis` class analyzes various properties of a particle beam during a simulation, including the bunching factor, transverse beam sizes (sigma_x, sigma_y), and energy. It uses a curve-fitting method to analyze the longitudinal profile of the beam and computes beam characteristics like bunching and transverse sigma values.
+| Row | Attribute | Observable | Unit |
+| --- | --- | --- | --- |
+| 1 | `s` | Lattice position | m |
+| 2 | `p` | Fitted energy-modulation amplitude $A$ | dimensionless |
+| 3 | `phi` | Fitted phase $\phi$ | rad |
+| 4 | `energy` | Reference energy of the particle array | GeV |
+| 5 | `bunching` | Bunching factor at the modulation wavelength | dimensionless |
+| 6 | `sigma_x` | Horizontal rms beam size in the analysis window | m |
+| 7 | `sigma_y` | Vertical rms beam size in the analysis window | m |
 
-### Parameters:
-- **filename** (`str`): The name of the file where the analysis data will be saved.
-
-### Attributes:
-- **lambda_mod** (`float`): The modulation wavelength for the analysis. Default is `1e-6`.
-- **nlambdas** (`int`): The number of modulation wavelengths to include in the analysis (default is `4`).
-- **p** (`list`): A list of particle momenta corresponding to each analysis step.
-- **phi** (`list`): A list of phase values corresponding to each analysis step.
-- **s** (`list`): A list of longitudinal positions (s) for each analysis step.
-- **energy** (`list`): A list of particle energies for each analysis step.
-- **bunching** (`list`): A list of bunching factors for each analysis step.
-- **sigma_x** (`list`): A list of standard deviations of the transverse beam size in the x-direction for each analysis step.
-- **sigma_y** (`list`): A list of standard deviations of the transverse beam size in the y-direction for each analysis step.
-
-### Methods:
-
-#### `__init__(self, filename)`
-Constructor to initialize the `BeamAnalysis` class. This method accepts the filename where the analysis data will be saved.
-
-#### `apply(self, p_array, dz)`
-Applies the beam analysis to the particle array (`p_array`) over a step size (`dz`). The method:
-1. Defines a test function to fit to the longitudinal profile of the beam.
-2. Selects a portion of the beam that corresponds to the region defined by `lambda_mod` and `nlambdas`.
-3. Performs curve fitting to determine parameters related to the beam's longitudinal profile.
-4. Computes the bunching factor and transverse beam sizes (sigma_x, sigma_y).
-5. Appends the computed values (momentum, phase, bunching, sigma_x, sigma_y, energy) to the corresponding lists.
-
-#### `finalize(self)`
-Finalizes the beam analysis by saving the computed data (e.g., momentum, phase, bunching factor, transverse sizes) to a text file (`filename`).
-
----
-
-## Summary
-
-The `BeamAnalysis` class is used for analyzing and saving data related to the longitudinal and transverse properties of a particle beam. It computes parameters such as bunching factor, transverse beam sizes, and energy, and stores the results in a file for later use. This class is useful for beam diagnostics and optimization in accelerator simulations.
-
----
-
-## Example Usage
+This example recovers an imposed energy modulation from particles distributed over eight wavelengths.
 
 ```python
-# Create a BeamAnalysis instance with a specified filename
-beam_analysis = BeamAnalysis(filename="beam_analysis_results.txt")
+import numpy as np
+from ocelot.cpbd.beam import ParticleArray
+from ocelot.cpbd.physics_proc import BeamAnalysis
 
-# Apply the beam analysis to a particle array `p_array` over a step size `dz`
-beam_analysis.apply(p_array, dz=0.01)
-
-# Finalize and save the analysis results to the file
-beam_analysis.finalize()
+analysis = BeamAnalysis("beam_analysis_results.txt")
+beam = ParticleArray(n=8192)
+beam.E = 0.13
+beam.q_array[:] = 250e-12 / beam.n
+beam.tau()[:] = np.linspace(-4e-6, 4e-6, beam.n, endpoint=False)
+rng = np.random.default_rng(42)
+beam.p()[:] = (1e-3 * np.sin(2 * np.pi * beam.tau() / analysis.lambda_mod + 0.2)
+               + 2e-4 + 50 * beam.tau() + rng.normal(0, 1e-6, beam.n))
+analysis.apply(beam, dz=0)
+analysis.finalize()
+np.testing.assert_allclose(analysis.p, [1e-3], rtol=1e-3)
 ```

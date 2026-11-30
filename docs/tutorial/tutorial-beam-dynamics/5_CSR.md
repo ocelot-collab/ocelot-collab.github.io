@@ -31,13 +31,9 @@ The particle tracking uses matrices up to the second order. CSR wake is calculat
 
 ---
 
-### Requirements
+### Running the example
 
-- `in.fmt1`: Initial beam distribution in CSRtrack format  
-  (obtained from an s2e simulation performed with ASTRA + CSRtrack)
-
-- `out.fmt1`: Output distribution after BC2 bunch compressor  
-  (reference output from CSRtrack used for comparison)
+Run the notebook from `demos/ipython_tutorials/` in the Ocelot source checkout. The files `beams/csr_beam.npz` and `beams/scr_track.npz` contain the converted CSRtrack input and reference output for the BC2 compressor. The original distributions were produced in a start-to-end ASTRA and CSRtrack simulation.
 
 ```python
 import sys
@@ -67,8 +63,8 @@ from ocelot.gui.accelerator import *
 # p_array_i = csrtrackBeam2particleArray("in.fmt1", orient="H")
 
 # save ParticleArray to compresssed numpy array 
-# save_particle_array("test.npz", p_array_i)
-p_array_i = load_particle_array("csr_beam.npz")
+# save_particle_array("beams/csr_beam.npz", p_array_i)
+p_array_i = load_particle_array("beams/csr_beam.npz")
 
 # show the longitudinal phase space
 plt.plot(-p_array_i.tau()*1000, p_array_i.p(), "r.")
@@ -169,8 +165,8 @@ recalculate_ref_particle(p_array_no)
 # distribution after BC2
 # p_array_out = csrtrackBeam2particleArray("out.fmt1", orient="H")
 # save ParticleArray to compresssed numpy array 
-# save_particle_array("scr_track.npz", p_array_out)
-p_array_out = load_particle_array("scr_track.npz")
+# save_particle_array("beams/scr_track.npz", p_array_out)
+p_array_out = load_particle_array("beams/scr_track.npz")
 
 # standard matplotlib functions 
 

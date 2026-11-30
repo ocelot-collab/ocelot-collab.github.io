@@ -13,8 +13,8 @@ OCELOT has the RadiationField object which represents a 3D electric field distri
 ```python
 %matplotlib inline
 import logging
-import ocelot
-from ocelot.common.globals import *
+import numpy as np
+from ocelot.common.globals import h_eV_s, speed_of_light
 from ocelot.optics.wave import RadiationField, dfl_waistscan
 from ocelot.optics.wave import imitate_sase_dfl, dfl2wig, dfl_waistscan, generate_gaussian_dfl, dfl_ap_rect, dfl_ap_circ, dfl_interp, wigner_smear, dfl_chirp_freq
 from ocelot.gui.dfl_plot import plot_dfl, plot_wigner, plot_dfl_waistscan
@@ -311,7 +311,7 @@ dfl = generate_gaussian_dfl(**kwargs);
     
 ```
 
-The RadiationField object is a 3D data cube in dfl.fld attribute (numpy array) with a ```dfl.fld.shape = dfl.shape() = (Nz, Nx, Ny)``` and a grid step for each axis ```dfl.dx , dfl.dy , dfl.dz``` so that ```dgrid[0], dgrid[1], dgrid[2] = dx*Nx, dy*Ny, dz*Nz```.
+The generator accepts `shape=(Nx, Ny, Nz)`. The complex field array `dfl.fld` stores samples in `(Nz, Ny, Nx)` order. The grid widths in metres are `(Nx * dfl.dx, Ny * dfl.dy, Nz * dfl.dz)`.
 
 We created the gaussian beam with location of its horizontal waist at -5 meters and vertical waist at -15 meters location (wavefront is divergent now)
 

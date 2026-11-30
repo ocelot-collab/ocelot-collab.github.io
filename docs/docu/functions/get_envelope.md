@@ -23,7 +23,7 @@ The function performs several key steps:
 4.  **Moment Calculation:** It calculates first-order (centroids) and second-order moments (beam sizes, divergences, and correlations) of the particle distribution.
 5.  **Twiss Parameter Derivation:** Standard Twiss parameters ($\alpha, \beta$), geometric emittances, and normalized emittances are computed from these moments.
 
-If, after optional slicing, fewer than three particles remain, the function returns a default (zeroed) [`Twiss`](../OCELOT%20fundamentals/twiss.md) object and logs a warning.
+With fewer than three selected particles, the function logs a warning and skips the moment calculation. It still returns the reference energy `E`, the charge `q` of the full input bunch and the selected mean relative energy deviation `p`. For an empty selection, `p` is NaN.
 
 ## Syntax
 
@@ -187,7 +187,7 @@ After the above corrections and transformations, the following are computed:
 An instance of the `Twiss` class, populated with all the calculated centroids, moments, emittances, and Twiss parameters for the (optionally filtered and corrected) particle ensemble.
 Includes:
  - `E`: Reference energy $E_0$.
- - `q`: Total charge of the selected particles.
+ - `q`: Total charge of the full input bunch in coulombs, including particles outside the selected slice. Each selected macroparticle contributes equally to the calculated moments.
  - `p`: Mean relative energy deviation $\langle \delta \rangle$ (corresponding to $\langle p_{\text{ocelot}} \rangle$).
  - Centroids: `x, px, y, py, tau`. (`px`, `py` are centroids of geometric angles).
  - Second-order moments: `xx, xpx, pxpx, yy, ypy, pypy, tautau, pp, xy, xpy, ypx, pxpy`.

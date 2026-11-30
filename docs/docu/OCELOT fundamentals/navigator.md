@@ -4,11 +4,11 @@ title: Navigator
 description: Navigator class
 ---
 
-# [Navigator](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/navi.py#L51) Class 
+# [Navigator](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/navi.py#L80) Class
 
 ## Description
 
-The [`Navigator`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/navi.py#L51) class defines the step size 
+The [`Navigator`](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/navi.py#L80) class defines the step size
 (dz) for tracking and specifies which physical processes will be applied during each step. 
 It interacts with a [`MagneticLattice`](magnet-lattice.md) and manages the tracking of particles through the lattice, updating the position 
 and applying relevant physics processes as particles travel.
@@ -51,7 +51,7 @@ Returns the current element in the lattice at the position of the navigator.
 
 #### `reset_position(self)`
 
-Resets the position of the navigator, setting the current position (`z0`) to 0, the current index (`n_elem`) to 0, and the sum of lengths to 0.
+Returns the navigator to the lattice entrance. It restores the registered process configuration from a copy and runs `prepare(lat)` on the restored processes. Use `get_phys_procs()` to retrieve the current instances after a reset.
 
 ---
 
@@ -72,12 +72,14 @@ Returns the list of all physics processes that have been added to the navigator.
 
 #### `add_physics_proc(self, physics_proc, elem1, elem2)`
 
-Adds a physical process to be applied between two elements in the lattice.
+Registers the process and calls its `prepare(lat)` method. For a finite-length interval, scheduling begins at the entrance of `elem1` and ends at the entrance of `elem2`. To cover the full length of the last magnet, place a marker after it and pass that marker as `elem2`.
+
+Both arguments must identify unique occurrences by object identity. Using the same unique element twice registers a single kick at its entrance with `dz=0`. A zero-length start element immediately followed by the stop element also defines a point kick.
 
 #### Arguments:
 - **physics_proc** [(`PhysProc`)](../physics-processes/phys-proc.md): The physical process to be applied, e.g., SpaceCharge, CSR, Wake, etc.
 - **elem1** ([`Element`](../elements/element.md)): The element where the physical process begins.
-- **elem2** ([`Element`](../elements/element.md)): The element where the physical process ends.
+- **elem2** ([`Element`](../elements/element.md)): The element whose entrance marks the end of the interval.
 
 #### Returns:
 - None

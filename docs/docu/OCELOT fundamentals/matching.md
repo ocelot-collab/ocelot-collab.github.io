@@ -6,6 +6,9 @@ description: Matching functions
 
 #  [`match`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/match.py#L42) Function
 
+For the object-oriented workflow with variables, targets and tolerances, see [MatchProblem](matcher.md). This page covers the legacy matching functions.
+
+
 ## Overview
 The [`match`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/match.py#L42) function in Ocelot is designed to match Twiss parameters in a magnetic lattice by optimizing a set of variables. 
 It supports constraints for periodic solutions, beam optics matching, and specific goals like minimizing radiation integrals. The function allows customization of the optimization process using various methods, tolerances, and weights.

@@ -16,10 +16,8 @@ where offsets of beam position monitors (BPMs) and quadrupole magnets are deduce
 
 In this example we do not interface with an accelerator control system — instead, BPM readings are simulated using Ocelot functions.
 
-:::note
-The `bba` module is available starting from version **25.07.2** and higher.  
-At the time of writing, it resides in the *development branch* and may change without backward compatibility.
-:::
+The example uses the `bba` module and the launch options in the development checkout linked above.
+
 ---
 ## 1. Principle of the Method
 
@@ -34,7 +32,7 @@ $$
 
 where:
 * $m_x, m_y$ – measured BPM signals (horizontal, vertical),
-* $x_{\text{init}} = [x_0, x_0’]$,  $y_{\text{init}} = [y_0, y_0’]$ – initial orbit coordinates at the lattice entrance,
+* $x_{\text{init}} = [x_0, x_0^{\prime}]$,  $y_{\text{init}} = [y_0, y_0^{\prime}]$ – initial orbit coordinates at the lattice entrance,
 * $d_x, d_y$ – quadrupole offsets (unknowns to determine),
 * $b_x, b_y$ – BPM offsets (unknowns to determine),
 * $R_{x,y}$ – launch response matrices ($N_{\text{BPM}}!\times!2$),
@@ -121,9 +119,9 @@ $$
 
 The same structure applies in the vertical plane with $m_y, R_y, y_{\text{init}}, P_y, d_y, b_y$.
 
-In Ocelot this is controlled by `per_measurement_launch`:
+The following two API illustrations use response matrices and offsets constructed later in the worked example. To execute the tutorial in order, begin with the lattice setup in section 2.
 
-```python
+```python title="API illustration — launch assumptions"
 # Shared launch (default): one x_init and one y_init for all energies
 A = bba.build_full_matrix(R=[Rxs, Rys], P=[Pxs, Pys])
 
@@ -133,7 +131,7 @@ A = bba.build_full_matrix(R=[Rxs, Rys], P=[Pxs, Pys], per_measurement_launch=Tru
 
 When extracting the solution in this mode, the number of measurements must be provided:
 
-```python
+```python title="API illustration — unpacking the solution"
 Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = bba.extract_solution(
     X_est,
     Nquad=len(quads),
@@ -145,7 +143,7 @@ Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = bba.extract_solution(
 
 ## 2. Lattice Setup and Twiss Parameters
 
-sase1 lattice can be downloaded from [the EuXFEL Ocelot lattice repository](https://github.com/ocelot-collab/EuXFEL-Lattice/blob/main/lattices/longlist_2024_07_04/sase1.py)
+Run the notebook from `demos/docs/` in the Ocelot checkout. The SASE1 lattice used below is bundled alongside it in `sase1.py`. Its source is the [EuXFEL lattice repository](https://github.com/ocelot-collab/EuXFEL-Lattice/blob/main/lattices/longlist_2024_07_04/sase1.py).
 
 
 ```python
@@ -344,15 +342,7 @@ Ocelot calls:
 A = bba.build_full_matrix(R=[Rxs, Rys], P=[Pxs, Pys], per_measurement_launch=True)
 ```
 
-```python
-Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = bba.extract_solution(
-    X_est,
-    Nquad=len(quads),
-    Nbpm=len(bpms),
-    n_measurements=len(energies),
-    per_measurement_launch=True,
-)
-```
+After solving for `X_est`, unpack it with the same launch setting and the number of energies. The full calls appear in the reconstruction below.
 
 ### Matrix Size in This Example
 
@@ -393,14 +383,7 @@ bx, by = bba.get_random_offsets(elements=bpms, sigma_x=100e-6, sigma_y=100e-6, n
 
 ## 7. Getting BPM Readings for Different Beam Energies
 
-This step is conceptually similar to generating the response matrices.  
-The function:
-
-```python
-read_bpm_trajectories_vs_energy()
-```
-returns the simulated BPM readings *Mx* and *My* for several beam energies —
-in the same way that we obtained the response matrices for multiple energy settings.
+`bba.read_bpm_trajectories_vs_energy` returns the simulated horizontal and vertical BPM readings for each beam energy.
 
 When the argument `plot=True` is enabled, the function displays the true beam trajectories with misaligned quadrupoles.
 The markers represent the BPM readings, which include additional BPM offsets.

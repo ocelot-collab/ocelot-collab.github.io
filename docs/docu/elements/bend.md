@@ -172,13 +172,7 @@ As with other elements, the raw matrices are stored together with `tilt` in [`Fi
 
 `SBend` is a sector bend. In the current code, `SBendAtom` is only a thin specialization of `BendAtom`. The supplied `e1` and `e2` are used directly.
 
-For a symmetric sector magnet one often has:
-
-$$
-e_1 = e_2 = \frac{\theta}{2}
-$$
-
-but in OCELOT this is not imposed automatically for `SBend`; it is up to the user or the lattice import.
+For an ideal sector with faces normal to the reference trajectory, use the defaults `e1=e2=0`. With zero gap correction and `k1=0` the entrance and exit maps are identities. The main body focuses horizontally through its curvature squared. Specify nonzero `e1` or `e2` when the physical pole faces are rotated relative to the local trajectory normal.
 
 ### `RBend`
 

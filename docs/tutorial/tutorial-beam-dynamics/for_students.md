@@ -19,12 +19,23 @@ The idea is to keep it simple and interactive, helping you build intuition about
 
 In this section, we will consider a simple beamline consisting of only a drift and two quadrupoles.
 
-As usual, let's import the necessary Ocelot modules, the standard Python `copy` library, and `ipywidgets` for interaction with the physics model.
+Open the linked notebook in Jupyter from the [development tutorial checkout](../intro.md). Run this cell before creating the lattice or using the sliders.
 
-> 💡 **Tip:** If you don't have the `ipywidgets` module installed, just search online for installation instructions:  
-> ```python
-> pip install ipywidgets
-> ```
+```python
+import copy
+
+import matplotlib.pyplot as plt
+import numpy as np
+from ipywidgets import FloatSlider, interact
+
+from ocelot.cpbd.beam import Particle, Twiss
+from ocelot.cpbd.elements import Bend, Drift, Quadrupole, RBend, SBend
+from ocelot.cpbd.magnetic_lattice import MagneticLattice
+from ocelot.cpbd.navi import Navigator
+from ocelot.cpbd.optics import twiss
+from ocelot.cpbd.track import tracking_step
+from ocelot.gui.accelerator import plot_API
+```
 ---
 
 ## Create a Simple Lattice
@@ -226,10 +237,8 @@ A **sector dipole** has its entrance and exit faces aligned **perpendicular to t
 
 ![SBend](/img/for_students/sbend.png)
 
-In the animation below, you can see how a beam propagates through an `SBend`, and how the transverse position evolves due to the edge focusing.
+With `e1=e2=0` and no field gradient or gap correction, both pole-face maps are identities. The horizontal trajectories converge because of the sector body curvature. The vertical motion is a drift in this model.
 ```python
-# Assuming these come from your simulation code
-# from your_code import Drift, SBend, MagneticLattice, Navigator, Particle, tracking_step
 
 # Setup lattice (this stays outside the function)
 d = Drift(l=1)
@@ -282,15 +291,13 @@ interact(
 
 ### Rectangular Dipole Magnet (`RBend`)
 
-The **rectangular dipole** is simpler and more common in practice due to ease of manufacturing. Unlike the `SBend`, in a rectangular dipole the entrance and exit faces are **perpendicular to the magnet body**, not to the beam trajectory. As a result, the beam enters and exits the magnet at an angle of $ \phi/2 $ with respect to the face of the magnet, where $ \phi $ is the total bending angle.
+The ideal rectangular dipole has parallel pole faces. For symmetric entry and exit, the reference trajectory makes an angle $\phi/2$ with each face normal, where $\phi$ is the total bending angle. Changing `RBend.angle` updates the effective edge angles while preserving any specified offsets.
 
 
 ![RBend](/img/for_students/rbend.png)
 
 The animation below demonstrates how a beam behaves when passing through an `RBend`, illustrating the distinct focusing effect caused by the non-normal incidence at the edges.
 ```python
-# Assuming these come from your simulation code
-# from your_code import Drift, SBend, MagneticLattice, Navigator, Particle, tracking_step
 
 # Setup lattice (this stays outside the function)
 d = Drift(l=1)
@@ -300,8 +307,6 @@ lat3 = MagneticLattice(cell)
 
 def plot_rbend_focus(angle=0.01, save_path=None):
     b.angle = angle * np.pi / 180
-    b.e1 = b.angle/2 # edge angle is not changing automatcally it has to be also set 
-    b.e2 = b.angle/2 # edge angle is not changing automatcally it has to be also set 
     
     x_coors = np.linspace(-0.01, 0.01, num=10)
     p_list = [Particle(x=x, y=x, p=0, E=1) for x in x_coors]

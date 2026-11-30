@@ -10,7 +10,7 @@ They are primarily used for diagnostics and debugging and are designed to be ins
 
 ---
 
-## [SaveBeam](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/physics_proc.py#L85)
+## [SaveBeam](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/physics_proc.py#L81)
 
 ```python
 class SaveBeam(PhysProc):
@@ -39,7 +39,7 @@ Typically attached to a `Marker` element to save the particle distribution at a 
 
 ---
 
-## [CopyBeam](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/physics_proc.py#L102)
+## [CopyBeam](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/physics_proc.py#L92)
 ```python
 class CopyBeam(PhysProc):
     """Physics process that copies the ParticleArray instance when applied."""

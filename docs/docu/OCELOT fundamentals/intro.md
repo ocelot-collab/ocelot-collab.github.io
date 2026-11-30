@@ -19,9 +19,9 @@ The CPBD module contains the following main components:
 - **[MagneticLattice](./magnet-lattice.md)**: Class represents a magnetic lattice, which is a sequence of elements forming a beamline
 - **[Navigator](./navigator.md)**: Class for navigating through beamline lattices during tracking with ```PhysProc``` (Physics Processes)
 - **[Tracking](./tracking.md)**: Particle tracking functions.
-- **[Matching](matching.md)**: Matching beam optics to desired parameters.
+- Set optical targets and vary strengths with [MatchProblem](matcher.md). Existing scripts can also use the [legacy matching functions](matching.md).
 - **[Physics Processes](../physics-processes/phys-proc.md)**: Includes key collective effects:
-  - **[SpaceCharge](../physics-processes/sc.md)**: Features a 3D Laplace solver.
+  - **[SpaceCharge](../physics-processes/sc.md)**: Solves the 3D Poisson equation for the bunch charge in its rest frame with free-space boundaries.
   - **[CSR (Coherent Synchrotron Radiation)](../physics-processes/csr.md)**: Implements a 1D model supporting an arbitrary number of dipoles.
   - **[Wake (Wakefields)](../physics-processes/wake.md)**: Models wakefields using a Taylor expansion up to second order for arbitrary geometries.
   - **[IBS (Intra Beam Scattering)](../physics-processes/ibs.md)**: Models intra-beam scattering effects.
@@ -35,7 +35,7 @@ The CPBD module contains the following main components:
 
 ## Adaptors
 
-- Includes various converters for translating lattice formats into Ocelot's format or converting beam distributions into [**`ParticleArray`**](particle-array.md).
+Import a bunch into a [ParticleArray](particle-array.md), preserve its reference energy, and choose an output format for the next tracking section. [Beam file interchange](../how-to/beam-files.md)
 
 ---
 
@@ -49,7 +49,7 @@ The CPBD module contains the following main components:
 
 ## FEL Calculations
 
-- Interfaces with GENESIS for Free Electron Laser (FEL) simulations, including pre- and post-processing tools.
+For a slice-based estimate of gain and power, start with the [SASE estimator tutorial](../../tutorial/tutorial-photons/pfs_5_SASE_Estimator_and_Imitator.md). For a time-dependent GENESIS simulation, Ocelot prepares the input files and reads output from the external solver. The [GENESIS 4 example](https://github.com/ocelot-collab/ocelot/blob/dev/demos/fel/genesis4_mwe_sase3.py) shows the setup.
 
 ---
 
@@ -75,5 +75,4 @@ Ocelot extensively utilizes Python libraries:
 
 ## Examples and Tutorials
 
-While detailed documentation is not yet available, you can find numerous examples in the [`/demos/` folder](https://github.com/ocelot-collab/ocelot/tree/master/demos) 
-and Jupyter [tutorials](../../tutorial/intro.md) to get started.
+For advanced workflows, see the [multi-turn dynamic aperture example](https://github.com/ocelot-collab/ocelot/blob/dev/demos/ebeam/storage_ring_da.py), [cavity-scan dispersion example](https://github.com/ocelot-collab/ocelot/blob/dev/demos/ebeam/cavity_scan_dispersion.py), and [multiobjective optimization example](https://github.com/ocelot-collab/ocelot/blob/dev/demos/ebeam/moga_accelerator_optimization.py). The [tutorial index](../../tutorial/intro.md) includes setup instructions and worked beam and photon simulations.

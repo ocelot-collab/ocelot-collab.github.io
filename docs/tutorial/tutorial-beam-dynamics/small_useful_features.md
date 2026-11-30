@@ -197,12 +197,7 @@ plt.show()
 <a id='losses'></a>
 
 
-New feature which is available currently in dev branch.
-
-```ParticleArray``` has ```lost_particle_recorder atribute``` (```LostParticleRecorder```) has list of  s_positions along accelerator and number of particles which were lost at that point
-
-```p_array.lost_particle_recorder.lp_to_pos_hist = [(s1, n_lost_particles), (s2, n_lost_particlse), ..., (sn, n_lost_particlse)]```
-
+`p_array.lost_particle_recorder.lp_to_pos_hist` records a pair `(s, count)` for each loss event. Here `s` is the lattice position in metres and `count` is the number of macroparticles lost there.
 
 ```python
 navi = Navigator(lat)
@@ -403,7 +398,8 @@ plot_opt_func(lat, tws)
 
 ```python
 # generate ParticleArray
-parray = generate_parray(tws=tws[0])
+parray_initial = generate_parray(tws=tws[0])
+parray = parray_initial.copy()
 ```
 
 
@@ -453,12 +449,13 @@ show_e_beam(parray_dump)
 
 
 ### CopyBeam
-The same idea to dump the particle array but not on a hard disc but rather to the memory. 
-The usage is similar:
+Run the lattice again from the same initial bunch with a fresh navigator. When tracking reaches the marker, `CopyBeam` stores the distribution in memory.
+
 ```python
 cb = CopyBeam()
+navi = Navigator(lat)
 navi.add_physics_proc(cb, m, m)
-
+track(lat, parray_initial.copy(), navi)
 parray_copied = cb.parray
 ```
 
@@ -497,8 +494,6 @@ tws0.beta_x = 29.171
 tws0.beta_y = 29.171
 tws0.alpha_x = 10.955
 tws0.alpha_y = 10.955
-tws0.gamma_x = 4.148367385417024
-tws0.gamma_y = 4.148367385417024
 tws0.E = Egun
 
 parray_init = generate_parray(sigma_tau=0.001, sigma_p=1e-3, charge=250e-12,
@@ -532,8 +527,6 @@ tws0.beta_x = 29.171
 tws0.beta_y = 29.171
 tws0.alpha_x = 10.955
 tws0.alpha_y = 10.955
-tws0.gamma_x = 4.148367385417024
-tws0.gamma_y = 4.148367385417024
 tws0.E = Egun
 
 # Drifts
@@ -818,8 +811,6 @@ tws0.beta_x = 10
 tws0.beta_y = 15
 tws0.alpha_x = 5
 tws0.alpha_y = 2
-tws0.gamma_x = (1 + tws0.alpha_x**2)/tws0.beta_x
-tws0.gamma_y = (1 + tws0.alpha_y**2)/tws0.beta_y
 tws0.emit_x = 1e-6 / gamma
 tws0.emit_y = 0.7e-6 /gamma
 
@@ -958,7 +949,7 @@ vcor = Vcor(l=0.1)
 hcor = Hcor(l=0.1)
 mat = Matrix()
 sol = Solenoid(l=1, k=1)
-und = Undulator(lperiod=0.04, nperiod=10, Kx=4)
+und = Undulator(lperiod=0.04, nperiods=10, Kx=4)
 oct = Octupole(l=0.2, k3=100)
 mul = Multipole(kn=[0,1,1,1])
 cell = (d,q,b,c,s,m, mon, vcor, hcor, mat, sol, und, oct, mul)
@@ -972,7 +963,7 @@ By default, when we create a lattice, first-order matrices are assigned to each 
 ```python
 lat = MagneticLattice(cell)
 for e in lat.sequence:
-    print(e.__class__.__name__, [tm.__class__.__name__ for tm in e._tms])
+    print(e.__class__.__name__, [tm.__class__.__name__ for tm in e.tms])
 ```
 ```python
     Drift ['TransferMap']
@@ -999,7 +990,7 @@ In the event that second-order tracking is required for all elements, it can be 
 ```python
 lat = MagneticLattice(cell, method = {"global": SecondTM})
 for e in lat.sequence:
-    print(e.__class__.__name__, [tm.__class__.__name__ for tm in e._tms])
+    print(e.__class__.__name__, [tm.__class__.__name__ for tm in e.tms])
 ```
 ```python
     Drift ['SecondTM']
@@ -1019,45 +1010,18 @@ for e in lat.sequence:
 ```
 
 ### Mixed transfer maps
-Sometimes, there are cases where a combination of methods is needed. This might be required, for example, for testing purposes. 
-
-In such situations, you can define default map transformations using the key "global," and then specify a transformation for each element type. For example:
-
-```
-method = {"global": SecondTM, Drift: TransferMap, Sextupole:KickTM, Octupole:MultipoleTM, Undulator:RungeKutta}
-```
-
+The `"global"` key requests a tracking method for the whole lattice. An element that cannot use this global method keeps its default. A request for a specific element class is strict. For example, requesting `MultipoleTM` for an `Octupole` raises `RuntimeError`.
 
 ```python
-lat = MagneticLattice(cell, method = {"global": SecondTM, 
-                                      Drift: TransferMap, 
-                                      Sextupole: KickTM, 
-                                      Octupole: MultipoleTM, 
-                                      Undulator: RungeKuttaTM})
-for e in lat.sequence:
-    print(e.__class__.__name__, [tm.__class__.__name__ for tm in e._tms])
-```
-```python
-    Can't set MultipoleTM for Octupole fall back to default tm which is TransferMap.
-    Drift ['TransferMap']
-    Quadrupole ['SecondTM']
-    Bend ['SecondTM', 'SecondTM', 'SecondTM']
-    Cavity ['CavityTM', 'CavityTM', 'CavityTM']
-    Sextupole ['KickTM']
-    Marker ['SecondTM']
-    Monitor ['SecondTM']
-    Vcor ['SecondTM']
-    Hcor ['SecondTM']
-    Matrix ['SecondTM']
-    Solenoid ['SecondTM']
-    Undulator ['RungeKuttaTM']
-    Octupole ['TransferMap']
-    Multipole ['MultipoleTM']
+try:
+    MagneticLattice(cell, method={"global": SecondTM, Octupole: MultipoleTM})
+except RuntimeError as exc:
+    assert "Octupole does not declare support for MultipoleTM" in str(exc)
+else:
+    raise AssertionError("Expected an unsupported tracking method to raise")
 ```
 
-### NOTE
-However, if an element does not support a specific transformation, it will fall back to the default, which is ```TransferMap```. For example, in the method definition above, the Octupole does not support MultipoleTM, but it does support, for example ```KickTM```.
-
+The following combination uses `KickTM` for both sextupoles and octupoles.
 
 ```python
 lat = MagneticLattice(cell, method = {"global": SecondTM, 
@@ -1066,7 +1030,7 @@ lat = MagneticLattice(cell, method = {"global": SecondTM,
                                       Octupole: KickTM, 
                                       Undulator: RungeKuttaTM})
 for e in lat.sequence:
-    print(e.__class__.__name__, [tm.__class__.__name__ for tm in e._tms])
+    print(e.__class__.__name__, [tm.__class__.__name__ for tm in e.tms])
 ```
 ```python
     Drift ['TransferMap']

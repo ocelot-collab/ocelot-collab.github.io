@@ -4,11 +4,11 @@ title: MagneticLattice
 description: MagneticLattice class
 ---
 
-# [MagneticLattice](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/magnetic_lattice.py#L163) Class 
+# [MagneticLattice](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/magnetic_lattice.py#L169) Class
 
 ## Description
 
-The [`MagneticLattice`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/magnetic_lattice.py#L163) class 
+The [`MagneticLattice`](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/magnetic_lattice.py#L169) class
 represents a magnetic lattice, which is a sequence of elements forming a beamline. The lattice elements can include magnets, 
 quadrupoles, undulators, and drifts, and they are used to model the trajectory and dynamics of a particle beam. 
 This class allows for various operations like updating transfer maps, calculating lattice length, and finding specific 
@@ -40,38 +40,17 @@ class MagneticLattice:
 - **sequence** (`list`): A list of elements that form the lattice.
 - **start** ([`Element`](../elements/element.md), optional): The first element of the lattice. If `None`, the lattice starts with the first element of the sequence.
 - **stop** ([`Element`](../elements/element.md), optional): The last element of the lattice (included). If `None`, the lattice stops with the last element of the sequence.
-- **method** (`dict`, optional): A dictionary specifying requested tracking methods for the lattice. If no method is provided, each element keeps its own family default transformation. A `"global"` entry applies a broad request to all element families, while specific class entries can be used for explicit per-family selection.
-            
-    Example:
-                ```python
-                method = {"global": TransferMap} # default first order transfer map
-                lat = MagneticLattice(cell, method=method)
-                # or
-                method = {"global": SecondTM, Octupole: KickTM, Undulator: RungeKuttaTM}
-                lat = MagneticLattice(cell, method=method)
-                ```
+- **method** (`dict`, optional). Omitting it requests `{"global": TransferMap}`. A family that cannot use the global method falls back to its declared default. An entry keyed by an element class takes precedence and must be supported by that class. Use `method={}` to keep the maps already selected on individual elements.
 
-    In this example:
-            - Requests [`SecondTM`](../trasfer-maps/second-order.md) as the global tracking method.
-            - Assigns `KickTM` explicitly for `Octupole` elements.
-            - Assigns `RungeKuttaTM` explicitly for `Undulator` elements.
-
-:::note
-The `"global"` entry is permissive. If a family does not support the requested transformation, it may warn and keep its own family default transformation instead. Explicit family-specific requests are stricter and must be supported by that element wrapper.
-:::
-
-:::info
-In order to avoid mistakes, the **start** and **stop** element must be different objects. 
-It is also recommended to use the Marker element as both the **start** and **stop** element.
-
-Example:
 ```python
-m1 = Marker()
-m2 = Marker()
-cell = [m1, d, q, ... , m2, d10, qf10, ...]
-lat = MagneticLattice(cell, start=m1, stop=m2, method={"global": SecondTM})
+import ocelot as ocl
+
+q = ocl.Quadrupole(l=0.2, k1=1.0, tm=ocl.SecondTM)
+lat = ocl.MagneticLattice([q], method={})
+assert isinstance(lat.sequence[0].tms[0], ocl.SecondTM)
 ```
-:::
+
+The sequence may reuse an element object. Each explicit `start` or `stop` must identify a unique occurrence by object identity. The range includes both endpoints. Passing the same unique element as both boundaries selects that element alone. To inspect repeated occurrences, use `lat.find_element_indices(element)` for all sequence indices or `lat.resolve_element_index(element, occurrence=n)` for the zero-based occurrence number `n`.
 
 ---
 
@@ -92,21 +71,8 @@ This method gets a part of the lattice sequence starting from `start` to `stop`.
 
 ### `update_transfer_maps(self)`
 
-The name of the method does not accurately reflect its functionality but is retained for legacy purposes. 
-This method assigns specific transfer maps to each element in the sequence based on a `method` dictionary. 
-Additionally, it calculates the total length `self.totalLen` of the lattice by summing the lengths of its elements.
+Applies the method selections in `lat.method` to the elements in the sequence. The `lat.totalLen` property sums the current element lengths whenever it is read.
 
-```python
-for i, element in enumerate(self.sequence):
-    self.totalLen += element.l  # Accumulate the total length of the lattice
-    tm_class_type = self.method.get(element.__class__)  # Get specific transfer map for element class
-    if tm_class_type:
-        element.set_tm(tm_class_type)  # Set the class-specific transfer map
-    else:
-        tm_class_type = self.method.get('global')  # Fallback to the global transfer map
-        if tm_class_type:
-            element.set_tm(tm_class_type)  # Set the global transfer map
-```
 #### Returns:
 - The updated `MagneticLattice` object.
 
@@ -135,7 +101,7 @@ Finds the indices of elements in the sequence by their class type.
 
 ### `find_drifts(self)`
 
-Finds the drift elements in the sequence and returns them.
+Returns the first `Drift` of each length, comparing lengths in metres rounded to six decimal places.
 
 #### Returns:
 - A list of drift elements.
@@ -144,25 +110,25 @@ Finds the drift elements in the sequence and returns them.
 
 ### `rem_drifts(self)`
 
-Removes repeated drift elements from the lattice.
+Reuses the first `Drift` object of each exactly equal length at subsequent positions. The sequence retains every drift occurrence and its length.
 
 ---
 
-### `save_as_py_file(self, file_name: str, tws0=None, remove_rep_drifts=True, power_supply=False)`
+### `save_as_py_file(self, file_name: str, twiss0=None, remove_rep_drifts=True, power_supply=False)`
 
 Saves the lattice to a Python file.
 
 #### Arguments:
 - **file_name** (`str`): The path and name of the Python file where the lattice will be stored.
-- **tws0** ([`Twiss`](twiss.md), optional): A `Twiss` object. If provided, the Twiss parameters will be printed at the beginning of the lattice file.
-- **remove_rep_drifts** (`bool`, optional): If `True`, removes repeated drift elements from the lattice.
+- **twiss0** ([`Twiss`](twiss.md), optional): A `Twiss` object. If provided, the Twiss parameters will be written at the beginning of the lattice file. The older keyword `tws0` is accepted as an alias.
+- **remove_rep_drifts** (`bool`, optional): If `True`, reuses equivalent drift definitions when exporting the sequence.
 - **power_supply** (`bool`, optional): If `True`, writes the power supply IDs into the file.
 
 ---
 
 ### `transfer_maps(self, energy, output_at_each_step: bool = False, start: E = None, stop: E = None)`
 
-Calculates the transfer maps (first and second orders) for the entire lattice.
+Composes the element maps over the selected range. For zero input orbit, `B` is the exit orbit and `R` and `T` are the linear and quadratic coefficients for perturbations at the range entrance.
 
 #### Arguments:
 - **energy** (`float`): The initial electron beam energy in GeV.
@@ -171,7 +137,11 @@ Calculates the transfer maps (first and second orders) for the entire lattice.
 - **stop** ([`Element`](../elements/element.md), optional): The element to stop at in the sequence.
 
 #### Returns:
-- The transfer maps (`B`, `R`, `T`) for the entire lattice or at each step if `output_at_each_step` is `True`.
+The default result is `B, R, T` at the end of the selected range. For the cumulative maps after every sub-map, including entrance and exit maps, request the four lists below. The fourth list gives the distance in metres from the start of the selected range. Thin maps can share an `s` value.
+
+```python
+Bs, Rs, Ts, s = lat.transfer_maps(energy=1.0, output_at_each_step=True)
+```
 
 ---
 
@@ -257,15 +227,16 @@ Prints the sequence of elements in the lattice, including their lengths and star
 
 ---
 
-### `periodic_twiss(self, tws=None)`
+### `periodic_twiss(self, tws=None, *, reference_orbit=None)`
 
 Calculates the periodic Twiss parameters for the lattice using transfer maps.
 
 #### Arguments:
-- **tws** ([`Twiss`](twiss.md), optional): A [`Twiss`](twiss.md) object. If provided, the initial Twiss parameters will be used.
+- **tws** ([`Twiss`](twiss.md), optional): Optional seed supplying the reference energy and emittances.
+- **reference_orbit** (optional). Pass `"closed"` or a particle starting guess to match about a fixed-momentum transverse closed orbit. See [periodic optics](twiss.md).
 
 #### Returns:
-- The periodic Twiss parameters.
+- One matched `Twiss` object at the lattice entrance. Use the module-level `periodic_twiss(lat)` when you need the propagated optics.
 
 ## Random magnet alignment errors
 

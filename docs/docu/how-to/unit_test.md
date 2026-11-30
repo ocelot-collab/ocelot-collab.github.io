@@ -78,11 +78,14 @@ navi.add_physics_proc(csr, lattice.sequence[0], lattice.sequence[-1])
 tws_track, p_array = track(lattice, p_array, navi)
 ```
 
-You can compare results like this:
+Check the expected keys and array shapes before using the legacy comparison helper. It iterates over shared dictionary keys and paired array entries, so a missing field or a shorter array can otherwise pass.
 ```python
+# From unit_tests/ebeam_test/csr_ex, after tracking the reference setup
 p = obj2dict(p_array)
-p_ref = json_read("ref_results/test_track_with_csr0.json")
-result = check_dict(p, p_ref, tolerance=1e-8)
+p_ref = json_read("ref_results/test_track_with_csr.json")["p_array"]
+assert len(p) == len(p_ref)
+assert all(actual.keys() == expected.keys() for actual, expected in zip(p, p_ref))
+result = check_dict(p, p_ref, tolerance=1e-8, absolute_tolerance=1e-15)
 assert check_result(result)
 ```
 

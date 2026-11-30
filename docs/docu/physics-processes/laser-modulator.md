@@ -4,29 +4,14 @@ title: LaserModulator
 description: LaserModulator class
 ---
 
-# [LaserModulator](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/physics_proc.py#L165) Class 
+# [LaserModulator](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/physics_proc.py#L168) Class
 
-The [`LaserModulator`](https://github.com/ocelot-collab/ocelot/blob/master/ocelot/cpbd/physics_proc.py#L165) class is a subclass of `PhysProc` that simulates the energy modulation of a particle beam in an undulator. 
-It provides methods to calculate laser wavelength, undulator transport matrix element $begin:math:text$ R_{56} $end:math:text$, and apply laser modulation to the beam.
+The [`LaserModulator`](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/physics_proc.py#L168) class is a subclass of `PhysProc` that simulates the energy modulation of a particle beam in an undulator.
+It provides methods to calculate laser wavelength, undulator transport matrix element $R_{56}$, and apply laser modulation to the beam.
 
-
-## Class Definition
-
-```python
-class LaserModulator(PhysProc):
-    def __init__(self, step=1):
-        """
-        Initialize the LaserModulator with default parameters or user-defined values.
-
-        Parameters
-        ----------
-        step : int, optional
-            Step size used by the PhysProc base class, default is 1.
-        """
-```
 
 ### Parameters
-- **step** (`int`): The step size used by the `PhysProc` base class (default is 1).
+- **step** (`int`): Number of navigator unit steps between kicks (default 1). Specify this and the laser parameters below as keyword arguments.
 
 ---
 
@@ -37,13 +22,13 @@ class LaserModulator(PhysProc):
 - **Lu** (`float`): The undulator length in meters (default is 0.8).
 - **lperiod** (`float`): The undulator period length in meters (default is 0.074).
 - **sigma_l** (`float`): The laser pulse length (longitudinal Gaussian sigma) in meters (default is 300e-6).
-- **sigma_x** (`float`): The transverse beam size in the x-direction in meters (default is equal to `sigma_l`).
-- **sigma_y** (`float`): The transverse beam size in the y-direction in meters (default is equal to `sigma_l`).
-- **x_mean** (`float`): The transverse beam offset in the x-direction in meters (default is 0).
-- **y_mean** (`float`): The transverse beam offset in the y-direction in meters (default is 0).
+- **sigma_x** (`float`): The horizontal rms intensity width of the laser in meters (default is equal to `sigma_l`).
+- **sigma_y** (`float`): The vertical rms intensity width of the laser in meters (default is equal to `sigma_l`).
+- **x_mean** (`float`): Horizontal centre of the laser profile in meters (default is 0).
+- **y_mean** (`float`): Vertical centre of the laser profile in meters (default is 0).
 - **z_waist** (`float` or `None`): The shift of the laser waist position in meters. If `None`, a simple Gaussian beam model is used.
 - **include_r56** (`bool`): Flag to include the R56 effect in the modulation. Default is `False`.
-- **laser_peak_pos** (`float`): The offset of the laser peak position relative to the mean of the particle array's `tau` values. Default is 0.
+- **laser_peak_pos** (`float`): The laser envelope is centred at `mean(tau) + laser_peak_pos`, in metres. Default is 0.
 
 ---
 
@@ -91,7 +76,7 @@ Apply the laser modulation to the particle array over a distance `dz`.
 - Verifies the effective undulator length `L` and checks if it matches the undulator length `Lu`. If the lengths do not match, a warning is issued.
 - Calculates the laser wavelength `lambda_ph` and wave number `k_ph`.
 - Computes the energy modulation amplitude `A` and applies the modulation based on transverse offsets (`x`, `y`), longitudinal offset (`tau`), and a Gaussian profile.
-- If `include_r56` is `True`, the $R_{56}$ effect is included.
-- If a laser waist shift (`z_waist`) is provided, a more complex model with curvature is used for the modulation.
+- With `z_waist=None` and `include_r56=True`, the process adds $R_{56}p\,dz/L$ to the arrival-time coordinate after the energy kick. Here $L$ is the distance between the process markers.
+- A numeric `z_waist` selects the laser model with diffraction and wavefront curvature. This branch applies only the energy kick, including when `include_r56=True`.
 
 

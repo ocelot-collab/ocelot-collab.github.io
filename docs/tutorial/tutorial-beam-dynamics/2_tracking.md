@@ -29,10 +29,9 @@ $$
 
 See more in [Ocelot Coordinate System](../../docu/OCELOT%20fundamentals/coordinate_system.md)
 
-#### Requirements 
-* injector_lattice.py - input file, the Injector lattice.
-* beam_130MeV.ast    - input file, initial beam distribution in [ASTRA](http://www.desy.de/~mpyflo/) format.
+#### Running the example
 
+Run the notebook from `demos/ipython_tutorials/` in the Ocelot source checkout. The example uses the injector lattice in `lattices/injector_lattice.py` and the converted ASTRA distribution in `beams/sc_beam.npz`.
 
 ```python
 # the output of plotting commands is displayed inline within frontends, 
@@ -52,7 +51,7 @@ from ocelot import *
 from ocelot.gui.accelerator import *
 
 # import injector lattice
-from injector_lattice import *
+from lattices.injector_lattice import *
 ```
 ```python
     initializing ocelot...
@@ -60,7 +59,7 @@ from injector_lattice import *
 
 If you want to see injector_lattice.py file you can run following command (lattice file is very large):
 ```
-$ %load injector_lattice.py
+%load lattices/injector_lattice.py
 ```
 The variable *cell* contains all the elements of the lattice in right order.
 
@@ -122,11 +121,8 @@ Ocelot currently supports the following formats:
 - [CSRtrack](https://www.desy.de/xfel-beam/csrtrack/)
 - Ocelot (`.npz`)
 
-If you already used:
-```python
-from ocelot import *
-```
-you don’t need to import anything else. Otherwise, you can directly import the loader:
+Import the loader from the I/O module.
+
 ```python
 from ocelot.cpbd.io import load_particle_array
 ```
@@ -138,15 +134,12 @@ More details can be found in the [ParticleArray documentation](../../docu/OCELOT
 ```python
 #from ocelot.cpbd.io import load_particle_array
 
-p_array_init = load_particle_array("sc_beam.npz")
+p_array_init = load_particle_array("beams/sc_beam.npz")
 ```
 
 ### Defining the Lattice and Tracking Order
 
-To configure the beamline and select the tracking method, use the MagneticLattice class:
-```python
-MagneticLattice(sequence, start=None, stop=None, method={})
-```
+The `MagneticLattice(sequence, start=None, stop=None, method=None)` constructor selects the beamline and tracking methods.
 
 Arguments:
  - sequence: list of lattice elements
@@ -188,10 +181,8 @@ To perform tracking, you need to define the following objects:
 The [`Navigator`](../../docu/OCELOT%20fundamentals/navigator.md) controls how the beam distribution ([`ParticleArray`](../../docu/OCELOT%20fundamentals/particle-array.md)) is propagated through the lattice.  
 It defines the tracking step size (`unit_step`) and where physical processes (e.g. space charge, CSR) are applied.
 
-To add collective effects, use the method:
-```python
-navi.add_physics_proc(physics_proc, elem1, elem2)
-```
+Register a collective effect with `navi.add_physics_proc(physics_proc, elem1, elem2)`.
+
  - `physics_proc`: the physics process (e.g. SpaceCharge, CSR, Wake)
  - `elem1`, `elem2`: the range of elements where the process will be applied
 
@@ -207,16 +198,15 @@ In this case, tracking is done element-by-element.
 The [`track()`](../../docu/OCELOT%20fundamentals/tracking.md) function propagates a ParticleArray through a MagneticLattice.
 It also calculates beam Twiss parameters at each step (optional).
 
-```python
-tws_list, p_array_out = track(lattice, p_array, navi)
-```
+The call `tws_list, p_array_out = track(lattice, p_array, navi)` returns the optics samples and the tracked bunch.
+
 Main arguments:
  - lattice: [MagneticLattice](../../docu/OCELOT%20fundamentals/magnet-lattice.md) object
  - p_array: input [`ParticleArray`](../../docu/OCELOT%20fundamentals/particle-array.md)
  - navi: [`Navigator`](../../docu/OCELOT%20fundamentals/navigator.md) instance
 
 Returns:
- - tws_list: list of [Twiss](../../docu/OCELOT%20fundamentals/twiss.md) objects (empty if calc_tws=False)
+ - tws_list: list of [Twiss](../../docu/OCELOT%20fundamentals/twiss.md) objects (with `calc_tws=False`, the entries are placeholders without beam moments)
  - p_array_out: final [`ParticleArray`](../../docu/OCELOT%20fundamentals/particle-array.md) after tracking
 
 
@@ -288,9 +278,7 @@ plt.show()
 In the **dispersion section**, the **transverse beam sizes** (in the plane of dispersion) may be **calculated incorrectly** by default.  
 To correct this, set the argument `twiss_disp_correction=True` when calling the [`track`](../../docu/OCELOT%20fundamentals/tracking.md) function:
 
-```python
-tws_track, p_array = track(lat_t, p_array, navi, twiss_disp_correction=True)
-```
+The worked example below passes `twiss_disp_correction=True` to `track`.
 see more in Documentation about [`track`](../../docu/OCELOT%20fundamentals/tracking.md).
 
 ```python

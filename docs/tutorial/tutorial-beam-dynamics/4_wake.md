@@ -39,10 +39,9 @@ fields, Report No. DESY 12-012, 2012.](https://arxiv.org/abs/1201.5270)
 * Initialization of the wakes and the places of their applying
 * tracking of second order with wakes
 
-#### Requirements 
-* beam_chirper.ast    - input file, initial beam distribution in [ASTRA](http://www.desy.de/~mpyflo/) format (was obtained from s2e simulation performed with ASTRA and [CSRtrack](http://www.desy.de/fel-beam/psviewer/index.html)).
-* wake_vert_1m.txt - wake table of the vertical corrugated structure (was calculated with [ECHO](http://www.desy.de/~zagor/WakefieldCode_ECHOz/))
-* wake_hor_1m.txt - wake table of the vertical corrugated structure (was calculated with [ECHO](http://www.desy.de/~zagor/WakefieldCode_ECHOz/))
+#### Running the example
+
+Run the notebook from `demos/ipython_tutorials/` in the Ocelot source checkout. The initial distribution, `beams/chirper_beam.npz`, comes from a start-to-end ASTRA and CSRtrack simulation. The ECHO wake tables for the vertical and horizontal structures are `data/wake_vert_1m.txt` and `data/wake_hor_1m.txt`, respectively.
 
 ## Wake Table format
 
@@ -224,8 +223,8 @@ plt.show()
 # p_array_init = astraBeam2particleArray(filename='beam_chirper.ast')
 
 # save ParticleArray to compresssed numpy array 
-# save_particle_array("chirper_beam.npz", p_array_init)
-p_array_init = load_particle_array("chirper_beam.npz")
+# save_particle_array("beams/chirper_beam.npz", p_array_init)
+p_array_init = load_particle_array("beams/chirper_beam.npz")
 
 plt.plot(-p_array_init.tau()*1000, p_array_init.p(), "r.")
 plt.grid(True)
@@ -247,8 +246,8 @@ More details about the `Wake` class can be found in the documentation:
 
 ```python
 # load wake tables of corrugated structures
-wk_vert = WakeTable('wake_vert_1m.txt')
-wk_hor = WakeTable('wake_hor_1m.txt')
+wk_vert = WakeTable('data/wake_vert_1m.txt')
+wk_hor = WakeTable('data/wake_hor_1m.txt')
 
 # creation of wake object with parameters 
 wake_v1 = Wake()
@@ -286,10 +285,7 @@ Navigator.add_physics_proc(physics_proc, elem1, elem2)
 
 ### Step Size Control
 
-You must also define the `unit_step` in meters (default is `1.0` m):
-```python
-navi.unit_step = 0.02  # for example, 2 cm step size
-```
+The navigator’s `unit_step` is measured in metres and defaults to 1.0 m. The example below uses 0.2 m.
 Each physics process is applied every `step` multiples of `unit_step`:
 ```
 dz = unit_step x step
@@ -411,9 +407,12 @@ $$
 
 Expand the result of the multiplication:
 $$
-w_z(x_s, y_s, x_o, y_o, s) = h_{00}(s) + h_{03}(s) x_o + h_{33}(s) x_o^2 + h_{01}(s) x_s + 2 h_{13}(s) x_o x_s + h_{11}(s) x_s^2 + h_{04}(s) y_o + \\
- 2 h_{34}(s) x_o y_o + 2 h_{14}(s) x_s y_o - h_{33}(s) y_o^2 + h_{02}(s) y_s + 2 h_{23}(s) x_o y_s + \\
- 2 h_{12}(s) x_s y_s + 2 h_{24}(s) y_o y_s - h_{11}(s) y_s^2
+\begin{aligned}
+w_z(x_s, y_s, x_o, y_o, s) &= h_{00}(s) + h_{03}(s) x_o + h_{33}(s) x_o^2 \\
+&\quad + h_{01}(s) x_s + 2 h_{13}(s) x_o x_s + h_{11}(s) x_s^2 + h_{04}(s) y_o \\
+&\quad + 2 h_{34}(s) x_o y_o + 2 h_{14}(s) x_s y_o - h_{33}(s) y_o^2 + h_{02}(s) y_s \\
+&\quad + 2 h_{23}(s) x_o y_s + 2 h_{12}(s) x_s y_s + 2 h_{24}(s) y_o y_s - h_{11}(s) y_s^2
+\end{aligned}
 $$
 
 Using Panofsky-Wenzel-Theorem the transverse components are:
@@ -558,6 +557,8 @@ print("s0 = ", s0*1e6, " [um]")
 
 
 ```python
+from ocelot.common.globals import Z0, m_e_GeV, speed_of_light
+
 s = np.linspace(0, 100, num=100) *1e-6
 w = lambda s: 2./b**3 * s0 * (1 - (1 + np.sqrt(s/s0)) * np.exp(- np.sqrt(s/s0))) * Z0 * speed_of_light / (4 * np.pi) 
 
@@ -605,6 +606,8 @@ def convolve_beam(current, wake):
 
 
 ```python
+from ocelot.cpbd.beam import s_to_cur
+
 I = s_to_cur(p_array.tau(), 0.01 * np.std(p_array.tau()), np.sum(p_array.q_array), speed_of_light)
 
 dipole_kick = convolve_beam(I, w)
