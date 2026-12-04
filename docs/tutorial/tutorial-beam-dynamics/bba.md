@@ -60,7 +60,7 @@ By recording trajectories at multiple beam energies, we can disentangle these ef
 
 Both $R_{x,y}$ and $P_{x,y}$ depend on the beam energy through optics scaling, whereas BPM offsets $b_{x,y}$ remain constant.
 
-Ocelot’s bba module automatically computes these energy-dependent matrices from the lattice, enabling a full reconstruction of BPM and quadrupole offsets using simulated data prior to applying the method experimentally.
+Ocelot computes these matrices from the lattice. The measured trajectories constrain combinations of offsets. In a straight section with free launch coordinates, a common transverse shift of the beam, BPM centers and quadrupoles gives the same readings. An independent position reference sets the absolute origin in each plane.
 
 ### Multi-Energy Linear System and Launch Assumptions
 
@@ -145,19 +145,18 @@ Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = bba.extract_solution(
 
 Run the notebook from `demos/docs/` in the Ocelot checkout. The SASE1 lattice used below is bundled alongside it in `sase1.py`. Its source is the [EuXFEL lattice repository](https://github.com/ocelot-collab/EuXFEL-Lattice/blob/main/lattices/longlist_2024_07_04/sase1.py).
 
-
 ```python
+import numpy as np
+
 import sase1
-from ocelot import *
-from ocelot.gui import *
+from ocelot import MagneticLattice, Quadrupole, Monitor, twiss
 from ocelot.utils import bba
 ```
-```python
-    initializing ocelot...
-```
-
 
 ```python
+import matplotlib.pyplot as plt
+from ocelot.gui.accelerator import plot_opt_func
+
 lat = MagneticLattice(sase1.cell)
 
 tws = twiss(lat, sase1.tws0)
@@ -165,32 +164,24 @@ plot_opt_func(lat, tws)
 plt.show()
 ```
 
-
-![png](/img/tutorials/bba/bba_2_0.png)
-    
-
+![BBA tutorial figure](/img/tutorials/bba/bba_2_0.png)
 
 ## 3. Selecting Quadrupoles and BPMs
 
+A quadrupole steers an off-center beam as it passes through the magnet. Every selected BPM farther along the beamline can measure the resulting position change if the transport to that BPM gives a nonzero response. An upstream BPM has already measured that bunch.
 
+The bundled line ends just after `QA.2461.SA1`. Its last BPM, `BPME.2461.SA1`, is upstream of that magnet. We keep all 37 SA1 BPMs and fit the 36 SA1 quadrupoles before the last reading. On a longer machine, include the downstream lattice and select its measured BPMs as well. The same selection then includes the last SA1 quadrupole.
 
 ```python
-quads = []
-bpms = []
-for e in lat.sequence:
-    if isinstance(e, Quadrupole):
-        if ".SA1" in e.id:
-            quads.append(e)
-    if isinstance(e, Monitor):
-        if ".SA1" in e.id :
-            bpms.append(e)
-print(f"n bpms = {len(bpms)}")
-print(f"n quads = {len(quads)}")
-
+bpms = [e for e in lat.sequence if isinstance(e, Monitor) and ".SA1" in e.id]
+# The BPM list is in beam order. End the analysis at the last measurement.
+bba_lat = MagneticLattice(lat.sequence, stop=bpms[-1], method=lat.method)
+quads = [e for e in bba_lat.sequence if isinstance(e, Quadrupole) and ".SA1" in e.id]
+print(f"{len(bpms)} BPMs, {len(quads)} quadrupoles")
 ```
-```python
-    n bpms = 37
-    n quads = 37
+
+```text
+37 BPMs, 36 quadrupoles
 ```
 
 ## 4. Response Matrices for Multiple Energies
@@ -198,39 +189,25 @@ print(f"n quads = {len(quads)}")
 In a typical BBA, beam energy is varied while quadrupole currents remain fixed.
 This allows one to separate BPM offsets (energy-independent) from quadrupole kicks (∝ 1/E).
 
-In simulation, we instead fix the lattice energy and scale quadrupole strengths inversely with energy:
+For each scan point we use the same entrance energy for the response matrices and the tracked particle. We model fixed currents in the selected quadrupoles by scaling their normalized strengths as
 
 $$
 k_1(E) = k_{1,\text{ref}}\frac{E_{\text{ref}}}{E},
 $$
 
-so that for lower energies, the same quadrupole current produces a stronger focusing effect — exactly as in the real accelerator.
-
-
+so a lower beam energy gives stronger focusing for the same current. The upstream matching quadrupoles retain their nominal normalized strengths in this example.
 
 ```python
 Eref = 14 # GeV
 energies = [16, 14, 10] # GeV 
-Rxs, Rys, Pxs, Pys = bba.generate_response_matrices_for_energies(lat, quads, bpms, energies, Eref, plot=True, tws0=sase1.tws0)
+Rxs, Rys, Pxs, Pys = bba.generate_response_matrices_for_energies(bba_lat, quads, bpms, energies, Eref, plot=True, tws0=sase1.tws0)
 ```
 
+![BBA tutorial figure](/img/tutorials/bba/bba_6_0.png)
 
-    
-![png](/img/tutorials/bba/bba_6_0.png)
-    
+![BBA tutorial figure](/img/tutorials/bba/bba_6_1.png)
 
-
-
-    
-![png](/img/tutorials/bba/bba_6_1.png)
-    
-
-
-
-    
-![png](/img/tutorials/bba/bba_6_2.png)
-    
-
+![BBA tutorial figure](/img/tutorials/bba/bba_6_2.png)
 
 ## 5. Building the Full System
 
@@ -342,14 +319,14 @@ Ocelot calls:
 A = bba.build_full_matrix(R=[Rxs, Rys], P=[Pxs, Pys], per_measurement_launch=True)
 ```
 
-After solving for `X_est`, unpack it with the same launch setting and the number of energies. The full calls appear in the reconstruction below.
+After solving, unpack the result with the same launch setting and the number of energies. The full calls appear in the reconstruction below.
 
 ### Matrix Size in This Example
 
-Here $N_{\text{BPM}}=37$, $N_{\text{quad}}=37$, and $S=3$:
+Here $N_{\text{BPM}}=37$, $N_{\text{quad}}=36$, and $S=3$:
 
-- Shared launch: $N_{\text{col,shared}} = 2\times(2+37+37)=152$
-- Energy-dependent launch: $N_{\text{col,per-launch}} = 2\times(2\times3+37+37)=160$
+- Shared launch: $N_{\text{col,shared}} = 2\times(2+37+36)=150$
+- Energy-dependent launch: $N_{\text{col,per-launch}} = 2\times(2\times3+37+36)=158$
 - Rows in both cases:
 
 $$
@@ -358,45 +335,36 @@ $$
 
 ```python
 A = bba.build_full_matrix(R=[Rxs, Rys], P=[Pxs, Pys], per_measurement_launch=True)
-
-print(f"Shape A = [{A.shape}]")
+print(f"Design matrix: {A.shape[0]} readings, {A.shape[1]} parameters")
 ```
-```python
-    Shape A = [(222, 160)]
+
+```text
+Design matrix: 222 readings, 158 parameters
 ```
 
 ## 6. Introducing Offsets and Simulating BPM Readings
 
+For this simulation, assume an independent survey puts the first selected BPM's electrical center at the design position in both planes. Give that BPM zero offset and fix those two values in the fit. On a machine, the same choice without a survey only defines a local coordinate system.
 
 ```python
-# generate quads offsets
-dx, dy = bba.get_random_offsets(elements=quads, sigma_x=100e-6, sigma_y=100e-6, n_sigma=3.0)
-# introduce them in quadrupoles
-for i, q in enumerate(quads):
-    q.dx = dx[i]
-    q.dy = dy[i]
-    
-# generate BPM offsets
-bx, by = bba.get_random_offsets(elements=bpms, sigma_x=100e-6, sigma_y=100e-6, n_sigma=3.0)
-#We do not need to introduce in BMPs since we have a function to read orbit which will take care of it
+np.random.seed(42)  # Reproduce the simulated offsets, launch jitter and BPM noise.
+dx, dy = bba.get_random_offsets(quads, sigma_x=100e-6, sigma_y=100e-6)
+for q, x, y in zip(quads, dx, dy):
+    q.dx, q.dy = x, y
+
+bx, by = bba.get_random_offsets(bpms, sigma_x=100e-6, sigma_y=100e-6)
+bx[0] = by[0] = 0.0
 ```
 
 ## 7. Getting BPM Readings for Different Beam Energies
 
-`bba.read_bpm_trajectories_vs_energy` returns the simulated horizontal and vertical BPM readings for each beam energy.
-
-When the argument `plot=True` is enabled, the function displays the true beam trajectories with misaligned quadrupoles.
-The markers represent the BPM readings, which include additional BPM offsets.
-
-Because of these offsets, the plotted beam trajectories (continuous lines) and the BPM readings (points) do not coincide —
-illustrating the difference between the actual beam orbit and what the BPMs measure.
-
+The continuous line shows the trajectory for the nominal launch at each energy. The BPM markers also include a random launch variation for that shot, the electrical offsets and BPM readout noise.
 
 ```python
 Xinit=(10e-6, -3e-6)
 Yinit=(-10e-6, 2e-6)
 Mx, My = bba.read_bpm_trajectories_vs_energy(
-    lat,
+    bba_lat,
     quads,
     bpms,
     energies,
@@ -413,17 +381,9 @@ Mx, My = bba.read_bpm_trajectories_vs_energy(
 )
 ```
 
+![BBA tutorial figure](/img/tutorials/bba/bba_12_0.png)
 
-    
-![png](/img/tutorials/bba/bba_12_0.png)
-    
-
-
-
-    
-![png](/img/tutorials/bba/bba_12_1.png)
-    
-
+![BBA tutorial figure](/img/tutorials/bba/bba_12_1.png)
 
 ## 8. Solving the System of Linear Equations
 
@@ -451,39 +411,38 @@ where `rcutoff` defines the relative threshold for small singular values to be i
 
 Before solving, we must first build the measurement vector $ M $, which combines all BPM readings for the different energy settings.
 
+Each plane's parameter block contains the launch pairs, the quadrupole offsets and then the BPM offsets. We hold the first BPM offset in each plane at its surveyed value of zero and solve for the remaining 156 parameters. With a nonzero surveyed offset, subtract its known contribution from the readings before solving. The SVD cutoff suppresses weakly constrained combinations of the remaining parameters.
 
 ```python
-Mx = np.hstack(Mx)
-My = np.hstack(My)
-M = np.hstack([Mx, My])
-print(f"M shape = {M.shape}")
+first_bpm_column = 2 * len(energies) + len(quads)
+free = np.ones(A.shape[1], dtype=bool)
+free[[first_bpm_column, A.shape[1] // 2 + first_bpm_column]] = False
 
-X_est = bba.solve_svd(A=A, M=M, rcutoff=1e-4, print_spectrum=False)
+def fit_offsets(mx, my):
+    readings = np.concatenate([np.concatenate(mx), np.concatenate(my)])
+    params = np.zeros(A.shape[1])
+    params[free] = bba.solve_svd(A[:, free], readings, rcutoff=1e-4, print_spectrum=False)
+    return bba.extract_solution(params, len(quads), len(bpms),
+                                n_measurements=len(energies), per_measurement_launch=True)
 
-Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = bba.extract_solution(X_est, 
-                                                                            Nquad=len(quads),
-                                                                            Nbpm=len(bpms),
-                                                                            n_measurements=len(energies),
-                                                                            per_measurement_launch=True)
-```
-```python
-    M shape = (222,)
+Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = fit_offsets(Mx, My)
 ```
 
 ## 9. Plot results
 
-
 ```python
+import matplotlib.pyplot as plt
+
 bpm_ids = [bpm.id for bpm in bpms]
 quad_ids = [q.id for q in quads]
 
 # ======== Plotting ========
 print("X:")
-print(f"Ground truth {Xinit}" )
-print(f"Estimation {Xinit_est}" )
+print(f"Nominal launch {Xinit}" )
+print(f"Fitted launches by energy {Xinit_est}" )
 print("Y:")
-print(f"Ground truth {Yinit}" )
-print(f"Estimation {Yinit_est}" )
+print(f"Nominal launch {Yinit}" )
+print(f"Fitted launches by energy {Yinit_est}" )
 fig, axs = plt.subplots(2, 2, figsize=(10, 6), tight_layout=True)
 axs = axs.ravel()
 
@@ -491,7 +450,7 @@ def plot_offsets(ax, gt, est1, ids, title, est2=None, label1="SVD", label2=None)
     ax.plot(gt*1e6, "o-", label="ground truth")
     ax.plot(est1*1e6, "x--", label=label1)
     if est2 is not None:
-        ax.plot(svd_curve*1e6, "s:", label=label2)
+        ax.plot(est2*1e6, "s:", label=label2)
     ax.set_title(title)
     ax.set_xlabel("index")
     ax.set_ylabel("offset [µm]")
@@ -509,26 +468,26 @@ plot_offsets(axs[3], dy, dy_est, quad_ids, "QUAD Y offsets", est2=None)
 plt.suptitle("Recovered vs Ground Truth Offsets", fontsize=12)
 plt.show()
 ```
-```python
-    X:
-    Ground truth (1e-05, -3e-06)
-    Estimation [-2.97951238e-06 -6.51467272e-06]
-    Y:
-    Ground truth (-1e-05, 2e-06)
-    Estimation [3.42812116e-05 3.50058767e-06]
+
+```text
+X:
+Nominal launch (1e-05, -3e-06)
+Fitted launches by energy [[ 1.50103274e-05 -3.42597563e-06]
+ [ 1.22662044e-05 -3.25507350e-06]
+ [ 8.09870012e-06 -2.51961097e-06]]
+Y:
+Nominal launch (-1e-05, 2e-06)
+Fitted launches by energy [[-1.30721466e-05  1.98981088e-06]
+ [-1.20459181e-05  2.07115601e-06]
+ [-1.30310712e-05  1.97369210e-06]]
 ```
 
-
-    
-![png](/img/tutorials/bba/bba_16_1.png)
-    
-
+![BBA tutorial figure](/img/tutorials/bba/bba_16_1.png)
 
 # Second iteration. 
 ### Calculate new offsets
 > **Note:**
 > for the quads we need to introduce offsets manually
-
 
 ```python
 dx1 = dx - dx_est
@@ -544,10 +503,9 @@ for i, q in enumerate(quads):
 ### Read BMPs 
 here we need to introduce new bpm offsets
 
-
 ```python
 Mx, My = bba.read_bpm_trajectories_vs_energy(
-    lat,
+    bba_lat,
     quads,
     bpms,
     energies,
@@ -564,53 +522,33 @@ Mx, My = bba.read_bpm_trajectories_vs_energy(
 )
 ```
 
+![BBA tutorial figure](/img/tutorials/bba/bba_20_0.png)
 
-    
-![png](/img/tutorials/bba/bba_20_0.png)
-    
+![BBA tutorial figure](/img/tutorials/bba/bba_20_1.png)
 
+### Fit the residual offsets
 
-
-    
-![png](/img/tutorials/bba/bba_20_1.png)
-    
-
-
-### Find solution
-
+Use the same surveyed BPM and SVD cutoff in the second fit. A fresh acquisition has fresh BPM noise and launch jitter.
 
 ```python
-Mx = np.hstack(Mx)
-My = np.hstack(My)
-M = np.hstack([Mx, My])
-print(f"M shape = {M.shape}")
-
-X_est = bba.solve_svd(A=A, M=M, rcutoff=1e-5, print_spectrum=False)
-
-Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = bba.extract_solution(X_est, 
-                                                                            Nquad=len(quads), 
-                                                                            Nbpm=len(bpms),
-                                                                            n_measurements=len(energies),
-                                                                            per_measurement_launch=True)
-```
-```python
-    M shape = (222,)
+Xinit_est, Yinit_est, dx_est, dy_est, bx_est, by_est = fit_offsets(Mx, My)
 ```
 
 ### Plot results
 
-
 ```python
+import matplotlib.pyplot as plt
+
 bpm_ids = [bpm.id for bpm in bpms]
 quad_ids = [q.id for q in quads]
 
 # ======== Plotting ========
 print("X:")
-print(f"Ground truth {Xinit}" )
-print(f"Estimation {Xinit_est}" )
+print(f"Nominal launch {Xinit}" )
+print(f"Fitted launches by energy {Xinit_est}" )
 print("Y:")
-print(f"Ground truth {Yinit}" )
-print(f"Estimation {Yinit_est}" )
+print(f"Nominal launch {Yinit}" )
+print(f"Fitted launches by energy {Yinit_est}" )
 fig, axs = plt.subplots(2, 2, figsize=(10, 6), tight_layout=True)
 axs = axs.ravel()
 
@@ -623,22 +561,18 @@ plot_offsets(axs[3], dy1, dy_est, quad_ids, "QUAD Y offsets", est2=None)
 plt.suptitle("Recovered vs Ground Truth Offsets", fontsize=12)
 plt.show()
 ```
-```python
-    X:
-    Ground truth (1e-05, -3e-06)
-    Estimation [ 1.12681765e-05 -3.53292306e-06]
-    Y:
-    Ground truth (-1e-05, 2e-06)
-    Estimation [-6.18862881e-05  7.69014895e-08]
+
+```text
+X:
+Nominal launch (1e-05, -3e-06)
+Fitted launches by energy [[ 1.60155525e-05 -4.07101215e-06]
+ [ 1.73927838e-05 -3.71983455e-06]
+ [ 1.19042015e-05 -3.05089968e-06]]
+Y:
+Nominal launch (-1e-05, 2e-06)
+Fitted launches by energy [[7.71660397e-06 2.25862458e-06]
+ [9.10388751e-06 2.29128445e-06]
+ [2.05753884e-06 2.00307877e-06]]
 ```
 
-
-    
-![png](/img/tutorials/bba/bba_24_1.png)
-    
-
-
-
-```python
-
-```
+![BBA tutorial figure](/img/tutorials/bba/bba_24_1.png)
