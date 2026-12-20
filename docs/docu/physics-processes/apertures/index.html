@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.7.0">
 <title data-rh="true">Aperture Classes | OCELOT</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://ocelot-collab.com/docs/docu/physics-processes/apertures"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Aperture Classes | OCELOT"><meta data-rh="true" name="description" content="Documentation about apertures"><meta data-rh="true" property="og:description" content="Documentation about apertures"><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://ocelot-collab.com/docs/docu/physics-processes/apertures"><link data-rh="true" rel="alternate" href="https://ocelot-collab.com/docs/docu/physics-processes/apertures" hreflang="en"><link data-rh="true" rel="alternate" href="https://ocelot-collab.com/docs/docu/physics-processes/apertures" hreflang="x-default"><link data-rh="true" rel="preconnect" href="https://A7SK3UKMX4-dsn.algolia.net" crossorigin="anonymous"><link rel="search" type="application/opensearchdescription+xml" title="OCELOT" href="/opensearch.xml"><link rel="stylesheet" href="/assets/css/styles.91bf264e.css">
-<script src="/assets/js/runtime~main.bf829354.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.13a17c91.js" defer="defer"></script>
 <script src="/assets/js/main.55d40c15.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -19,12 +19,15 @@ elliptical opening uses <code>EllipticalAperture</code>. The half-widths <code>x
 <p>The range includes <code>start</code> and excludes <code>stop</code>. Here the marker selects the
 end of the range just before the second drift. To activate both apertures,
 use <code>navi.activate_apertures()</code> instead on a fresh navigator.</p>
-<p>Reusing <code>d</code> is valid. Passing it as <code>start</code> or <code>stop</code> raises <code>ValueError</code>
-because it identifies two positions. Use a unique marker such as <code>end</code>
-to indicate the intended position. Each selected aperture must also be a
-unique object in the full lattice, even if only one occurrence falls in the
-range. You can give distinct objects the same ID. If a location is missing
-or ambiguous, the navigator leaves existing processes unchanged.</p>
+<p>Reusing <code>d</code> is valid. Passing it as a plain boundary raises <code>ValueError</code>
+because it identifies two positions. Use the marker <code>end</code> or specify
+<code>stop=d.entrance(occurrence=1)</code> for the entrance of the second drift.</p>
+<p>The same aperture object can also occur more than once. To activate just
+its second placement, pass <code>start=ap.entrance(occurrence=1)</code> and
+<code>stop=ap.exit(occurrence=1)</code>. Without an explicit selection a repeated
+aperture raises <code>ValueError</code>, even when only one occurrence lies in the
+range. Distinct objects can share an ID. If a location is missing or
+ambiguous, the navigator leaves existing processes unchanged.</p>
 <hr>
 <h2 class="anchor anchorWithStickyNavbar_LWe7" id="phasespaceaperture-class"><a href="https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/physics_proc.py#L265" target="_blank" rel="noopener noreferrer">PhaseSpaceAperture</a> Class<a href="#phasespaceaperture-class" class="hash-link" aria-label="Direct link to phasespaceaperture-class" title="Direct link to phasespaceaperture-class">​</a></h2>
 <p>The <code>PhaseSpaceAperture</code> class cuts the beam in the longitudinal, horizontal, and vertical directions based on specified parameters.</p>

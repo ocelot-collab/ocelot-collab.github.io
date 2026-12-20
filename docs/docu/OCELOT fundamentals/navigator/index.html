@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.7.0">
 <title data-rh="true">Navigator | OCELOT</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Navigator | OCELOT"><meta data-rh="true" name="description" content="Navigator class"><meta data-rh="true" property="og:description" content="Navigator class"><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator"><link data-rh="true" rel="alternate" href="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator" hreflang="en"><link data-rh="true" rel="alternate" href="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator" hreflang="x-default"><link data-rh="true" rel="preconnect" href="https://A7SK3UKMX4-dsn.algolia.net" crossorigin="anonymous"><link rel="search" type="application/opensearchdescription+xml" title="OCELOT" href="/opensearch.xml"><link rel="stylesheet" href="/assets/css/styles.91bf264e.css">
-<script src="/assets/js/runtime~main.bf829354.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.13a17c91.js" defer="defer"></script>
 <script src="/assets/js/main.55d40c15.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -48,8 +48,15 @@ can then be adjusted using <code>PhysProc.step</code>.</p><p>Example:</p><div cl
 </ul>
 <hr>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="add_physics_procself-physics_proc-elem1-elem2"><code>add_physics_proc(self, physics_proc, elem1, elem2)</code><a href="#add_physics_procself-physics_proc-elem1-elem2" class="hash-link" aria-label="Direct link to add_physics_procself-physics_proc-elem1-elem2" title="Direct link to add_physics_procself-physics_proc-elem1-elem2">​</a></h4>
-<p>Registers the process and calls its <code>prepare(lat)</code> method. For a finite-length interval, scheduling begins at the entrance of <code>elem1</code> and ends at the entrance of <code>elem2</code>. To cover the full length of the last magnet, place a marker after it and pass that marker as <code>elem2</code>.</p>
-<p>Both arguments must identify unique occurrences by object identity. Using the same unique element twice registers a single kick at its entrance with <code>dz=0</code>. A zero-length start element immediately followed by the stop element also defines a point kick.</p>
+<p>Registers the process and calls its <code>prepare(lat)</code> method. Plain elements
+select the entrance at both boundaries. To cover one whole magnet, use
+<code>navi.add_physics_proc(proc, q.entrance, q.exit)</code>. To register a point
+process, pass the same position twice. For example, use
+<code>point = d.centre(occurrence=1)</code> and <code>navi.add_physics_proc(proc, point, point)</code>.</p>
+<p><a href="/docs/docu/OCELOT fundamentals/magnet-lattice#element-faces-and-repeated-placements">Element faces</a>
+also work with bulk registration. They distinguish positions before and
+after a thin kick at the same longitudinal coordinate. A zero-length plain
+start element immediately followed by the stop element defines a point kick.</p>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="arguments-1">Arguments:<a href="#arguments-1" class="hash-link" aria-label="Direct link to Arguments:" title="Direct link to Arguments:">​</a></h4>
 <ul>
 <li><strong>physics_proc</strong> <a href="/docs/docu/physics-processes/phys-proc">(<code>PhysProc</code>)</a>: The physical process to be applied, e.g., SpaceCharge, CSR, Wake, etc.</li>
@@ -82,10 +89,11 @@ With no arguments, the method selects the whole lattice.</p>
 <li><code>start</code> is the first element to include. It defaults to the lattice entrance.</li>
 <li><code>stop</code> is the first element to exclude. Omit it to continue to the lattice end.</li>
 </ul>
-<p>Each supplied boundary and each selected aperture must occur exactly once in
-the full lattice. Ocelot checks object identity, so distinct elements may share
-an ID. A missing or repeated boundary or a repeated selected aperture raises
-<code>ValueError</code> before any new cuts are registered.</p>
+<p>Plain boundaries and selected aperture objects must be unique. For a shared
+aperture, select its placement explicitly with <code>start=ap.entrance(occurrence=1)</code>
+and <code>stop=ap.exit(occurrence=1)</code>. The exit includes the aperture cut. A
+missing or ambiguous location raises <code>ValueError</code> before any new cuts are
+registered.</p>
 <p>See <a href="/docs/docu/physics-processes/apertures#activating-lattice-apertures">Activating lattice apertures</a>
 for an example with a reused drift.</p>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="returns-4">Returns:<a href="#returns-4" class="hash-link" aria-label="Direct link to Returns:" title="Direct link to Returns:">​</a></h4>
@@ -150,7 +158,7 @@ for an example with a reused drift.</p>
 </ul>
 <hr>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="jump_toself-z-float"><code>jump_to(self, z: float)</code><a href="#jump_toself-z-float" class="hash-link" aria-label="Direct link to jump_toself-z-float" title="Direct link to jump_toself-z-float">​</a></h4>
-<p>Sets the current position of the navigator to a new position <code>z</code>.</p>
+<p>Sets the navigator position by distance or by an explicit observation such as <code>navi.jump_to(q.centre)</code>.</p>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="arguments-8">Arguments:<a href="#arguments-8" class="hash-link" aria-label="Direct link to Arguments:" title="Direct link to Arguments:">​</a></h4>
 <ul>
 <li><strong>z</strong> (<code>float</code>): The position to jump to.</li>
