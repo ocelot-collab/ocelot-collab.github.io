@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.7.0">
 <title data-rh="true">Navigator | OCELOT</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Navigator | OCELOT"><meta data-rh="true" name="description" content="Navigator class"><meta data-rh="true" property="og:description" content="Navigator class"><link data-rh="true" rel="icon" href="/img/favicon.ico"><link data-rh="true" rel="canonical" href="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator"><link data-rh="true" rel="alternate" href="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator" hreflang="en"><link data-rh="true" rel="alternate" href="https://ocelot-collab.com/docs/docu/OCELOT fundamentals/navigator" hreflang="x-default"><link data-rh="true" rel="preconnect" href="https://A7SK3UKMX4-dsn.algolia.net" crossorigin="anonymous"><link rel="search" type="application/opensearchdescription+xml" title="OCELOT" href="/opensearch.xml"><link rel="stylesheet" href="/assets/css/styles.91bf264e.css">
-<script src="/assets/js/runtime~main.879349f7.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.bf829354.js" defer="defer"></script>
 <script src="/assets/js/main.55d40c15.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -75,12 +75,19 @@ can then be adjusted using <code>PhysProc.step</code>.</p><p>Example:</p><div cl
 </ul>
 <hr>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="activate_aperturesself-startnone-stopnone"><code>activate_apertures(self, start=None, stop=None)</code><a href="#activate_aperturesself-startnone-stopnone" class="hash-link" aria-label="Direct link to activate_aperturesself-startnone-stopnone" title="Direct link to activate_aperturesself-startnone-stopnone">​</a></h4>
-<p>Activates apertures in the lattice between specified elements.</p>
+<p>Registers one cut for each rectangular or elliptical <code>Aperture</code> in lattice order.
+With no arguments, the method selects the whole lattice.</p>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="arguments-3">Arguments:<a href="#arguments-3" class="hash-link" aria-label="Direct link to Arguments:" title="Direct link to Arguments:">​</a></h4>
 <ul>
-<li><strong>start</strong> (<a href="/docs/docu/elements/element"><code>Element</code></a>, optional): The element to start from.</li>
-<li><strong>stop</strong> (<a href="/docs/docu/elements/element"><code>Element</code></a>, optional): The element to stop at.</li>
+<li><code>start</code> is the first element to include. It defaults to the lattice entrance.</li>
+<li><code>stop</code> is the first element to exclude. Omit it to continue to the lattice end.</li>
 </ul>
+<p>Each supplied boundary and each selected aperture must occur exactly once in
+the full lattice. Ocelot checks object identity, so distinct elements may share
+an ID. A missing or repeated boundary or a repeated selected aperture raises
+<code>ValueError</code> before any new cuts are registered.</p>
+<p>See <a href="/docs/docu/physics-processes/apertures#activating-lattice-apertures">Activating lattice apertures</a>
+for an example with a reused drift.</p>
 <h4 class="anchor anchorWithStickyNavbar_LWe7" id="returns-4">Returns:<a href="#returns-4" class="hash-link" aria-label="Direct link to Returns:" title="Direct link to Returns:">​</a></h4>
 <ul>
 <li>None</li>
