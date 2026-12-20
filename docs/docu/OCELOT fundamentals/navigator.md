@@ -102,11 +102,20 @@ Adds multiple physical processes to be applied between corresponding pairs of el
 
 #### `activate_apertures(self, start=None, stop=None)`
 
-Activates apertures in the lattice between specified elements.
+Registers one cut for each rectangular or elliptical `Aperture` in lattice order.
+With no arguments, the method selects the whole lattice.
 
 #### Arguments:
-- **start** ([`Element`](../elements/element.md), optional): The element to start from.
-- **stop** ([`Element`](../elements/element.md), optional): The element to stop at.
+- `start` is the first element to include. It defaults to the lattice entrance.
+- `stop` is the first element to exclude. Omit it to continue to the lattice end.
+
+Each supplied boundary and each selected aperture must occur exactly once in
+the full lattice. Ocelot checks object identity, so distinct elements may share
+an ID. A missing or repeated boundary or a repeated selected aperture raises
+`ValueError` before any new cuts are registered.
+
+See [Activating lattice apertures](../physics-processes/apertures.md#activating-lattice-apertures)
+for an example with a reused drift.
 
 #### Returns:
 - None

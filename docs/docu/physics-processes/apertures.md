@@ -6,7 +6,38 @@ description: Documentation about apertures
 
 # Aperture Classes 
 
-This section documents three classes: `PhaseSpaceAperture`, `RectAperture`, and `EllipticalAperture`. These classes are used to cut or filter a beam of particles based on various geometrical apertures in the phase space.
+## Activating lattice apertures
+
+An `Aperture` element describes the opening at one position. Before tracking,
+call [`Navigator.activate_apertures()`](../OCELOT%20fundamentals/navigator.md#activate_aperturesself-startnone-stopnone)
+to register the cuts. A rectangular opening uses `RectAperture` and an
+elliptical opening uses `EllipticalAperture`. The half-widths `xmax` and
+`ymax` and the centre offsets `dx` and `dy` are in metres.
+
+```python
+import ocelot as ocl
+
+d = ocl.Drift(l=1.0, eid="D")
+ap1 = ocl.Aperture(xmax=0.005, ymax=0.003, eid="A1")
+ap2 = ocl.Aperture(xmax=0.004, ymax=0.002, type="ellipt", eid="A2")
+end = ocl.Marker(eid="END")
+lat = ocl.MagneticLattice((d, ap1, end, d, ap2))
+
+navi = ocl.Navigator(lat)
+navi.activate_apertures(start=ap1, stop=end)
+assert [proc.start_elem for proc in navi.get_phys_procs()] == [ap1]
+```
+
+The range includes `start` and excludes `stop`. Here the marker selects the
+end of the range just before the second drift. To activate both apertures,
+use `navi.activate_apertures()` instead on a fresh navigator.
+
+Reusing `d` is valid. Passing it as `start` or `stop` raises `ValueError`
+because it identifies two positions. Use a unique marker such as `end`
+to indicate the intended position. Each selected aperture must also be a
+unique object in the full lattice, even if only one occurrence falls in the
+range. You can give distinct objects the same ID. If a location is missing
+or ambiguous, the navigator leaves existing processes unchanged.
 
 ---
 

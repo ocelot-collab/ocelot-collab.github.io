@@ -156,17 +156,16 @@ plt.show()
     
 
 
-### Scan with two correctors. Apertures are activated. 
+### Scan with two correctors. Apertures are activated.
+
+The scan below activates both apertures. To activate only `ap1`, replace the call with `navi.activate_apertures(stop=m1)`. The range includes `start` and excludes `stop`. The monitor `m1` occurs once, so it identifies a clear boundary. Using the repeated drift `d` as either boundary raises `ValueError`.
 
 
 ```python
 navi = Navigator(lat)
 
-# activate apertures
+# Activate both ap1 and ap2.
 navi.activate_apertures()
-
-# activate apertures starting from element "start" up to element "stop"
-# navi.activate_apertures(start=None, stop=m1)
 
 start = time.time()
 

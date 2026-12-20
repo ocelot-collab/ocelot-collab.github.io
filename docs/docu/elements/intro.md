@@ -64,7 +64,7 @@ The full implementation is available in the [OCELOT GitHub repository](https://g
 - [`Drift`](./drift.md): straight beam transport without fields.
 - `Marker`: zero-length reference point.
 - `Monitor`: diagnostic element with monitor-specific state.
-- `Aperture`: stores beam aperture limits.
+- [`Aperture`](../physics-processes/apertures.md#activating-lattice-apertures) stores the opening and offset. Call `Navigator.activate_apertures()` before tracking to apply the cut.
 
 ### Magnetic elements
 
