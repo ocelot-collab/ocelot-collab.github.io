@@ -32,14 +32,12 @@ lat = MagneticLattice(cell)
 
 ## Constructor
 ```python
-class MagneticLattice:
-    def __init__(self, sequence, start: E = None, stop: E = None, method=None):
-        ...
+MagneticLattice(sequence, start=None, stop=None, method=None)
 ```
 #### Arguments:
-- **sequence** (`list`): A list of elements that form the lattice.
-- **start** ([`Element`](../elements/element.md), optional): The first element of the lattice. If `None`, the lattice starts with the first element of the sequence.
-- **stop** ([`Element`](../elements/element.md), optional): The last element of the lattice (included). If `None`, the lattice stops with the last element of the sequence.
+- `sequence` is an iterable of elements. Ocelot flattens nested sequences before resolving positions.
+- `start` accepts an element or an `Observation`. A plain element selects its entrance. Omit `start` to begin at the lattice entrance.
+- `stop` accepts an element or an `Observation`. A plain element selects its exit. Omit `stop` to continue to the lattice end.
 - **method** (`dict`, optional). Omitting it requests `{"global": TransferMap}`. A family that cannot use the global method falls back to its declared default. An entry keyed by an element class takes precedence and must be supported by that class. Use `method={}` to keep the maps already selected on individual elements.
 
 ```python
@@ -50,19 +48,78 @@ lat = ocl.MagneticLattice([q], method={})
 assert isinstance(lat.sequence[0].tms[0], ocl.SecondTM)
 ```
 
-The sequence may reuse an element object. Each explicit `start` or `stop` must identify a unique occurrence by object identity. The range includes both endpoints. Passing the same unique element as both boundaries selects that element alone. To inspect repeated occurrences, use `lat.find_element_indices(element)` for all sequence indices or `lat.resolve_element_index(element, occurrence=n)` for the zero-based occurrence number `n`.
+The sequence can reuse an element object. Plain `start` and `stop` elements
+must each identify one placement. The range includes both elements in full.
+Passing the same unique element twice selects that one element.
+
+## Element faces and repeated placements
+
+The properties `q.entrance`, `q.centre` and `q.exit` return immutable
+`Observation` objects. The entrance precedes the first map, including any
+entrance edge. The centre follows the entrance edge and half of the body.
+The exit follows the final map, including any exit edge. A thin element's
+centre is its exit. A thick `Matrix` has no defined centre map.
+
+```python
+import ocelot as ocl
+
+d = ocl.Drift(l=1.0, eid="D")
+q = ocl.Quadrupole(l=0.4, k1=1.2, eid="Q")
+lat = ocl.MagneticLattice([d, q, d])
+second = d.centre(occurrence=1)
+
+assert lat.find_element_indices(d) == [0, 2]
+assert lat.resolve_element_index(d, occurrence=1) == 2
+assert lat.resolve_observation(second) == (2, "centre")
+assert lat.resolve_observation(ocl.Observation(2, "centre")) == (2, "centre")
+assert lat.resolve_observation(ocl.Observation("D", "centre", occurrence=1)) == (2, "centre")
+
+R = lat.design_transfer_matrix(entrance_energy=1.0, start=q.exit, stop=second)
+assert R[0, 1] == 0.5
+```
+
+An occurrence counts from zero among matches of the same Python object or
+the supplied ID. An integer selector is an absolute sequence index. Distinct
+objects can have the same ID. A missing or ambiguous selector raises
+`ValueError`. Co-located thin elements retain their sequence order. Reversing
+the order of the endpoints raises `ValueError`, even at the same distance.
+
+Using the same plain element for both boundaries includes the whole element.
+Two boundaries that resolve to the same face give the identity matrix and
+zero transport distance. Both cases are shown here for the quadrupole above.
+
+```python
+import numpy as np
+
+full = lat.design_transfer_matrix(1.0, start=q, stop=q)
+np.testing.assert_allclose(full, lat.design_transfer_matrix(1.0, start=q.entrance, stop=q.exit))
+
+same_face = lat.design_transfer_matrix(1.0, start=q.exit, stop=q.exit)
+np.testing.assert_array_equal(same_face, np.eye(6))
+```
+
+| Call | Default for plain elements |
+| --- | --- |
+| `transfer_maps`, `design_transfer_matrix`, `target_phase_advance` | Entrance of the start to exit of the stop |
+| `twiss(..., observations=...)`, `state.twiss_at` | Element exit |
+| `Navigator.add_physics_proc` | Entrance of each boundary |
+| `Navigator.activate_apertures` | Include the start and exclude the stop |
 
 ---
 
 ## Methods
 
-### `get_sequence_part(self, start: E, stop: E)`
+### `get_sequence_part(self, start, stop)`
 
-This method gets a part of the lattice sequence starting from `start` to `stop`.
+This method returns the elements traversed from `start` to `stop`. The
+constructor uses the same range rules. A centre cut on a uniform drift,
+quadrupole, sextupole, octupole, solenoid or corrector returns an independent
+half-length copy. If the cut needs a map that a standalone element cannot
+represent, use `transfer_maps` or `design_transfer_matrix` directly.
 
 #### Arguments:
-- **start** ([`Element`](../elements/element.md)): The element where the sequence starts.
-- **stop** ([`Element`](../elements/element.md)): The element where the sequence ends (included **stop** element).
+- `start` accepts an element, observation or `None` for the lattice entrance. An exit skips the start element.
+- `stop` accepts an element, observation or `None` for the lattice end. An entrance excludes the stop element.
 
 #### Returns:
 - A sublist of elements from the sequence.
@@ -126,15 +183,30 @@ Saves the lattice to a Python file.
 
 ---
 
-### `transfer_maps(self, energy, output_at_each_step: bool = False, start: E = None, stop: E = None)`
+### `design_transfer_matrix(entrance_energy, start=None, stop=None)`
+
+Returns a 6 × 6 matrix in Ocelot coordinates `(x, px, y, py, tau, p)`.
+Supply the **lattice entrance** energy in GeV. Upstream RF gains determine
+the energy at the selected start. This is the first-order design transport
+used by ordinary [Twiss propagation](twiss.md). It excludes sextupole
+feed-down from a steered orbit, even with `SecondTM` tracking.
+
+### `transfer_maps(self, energy, output_at_each_step=False, start=None, stop=None)`
 
 Composes the element maps over the selected range. For zero input orbit, `B` is the exit orbit and `R` and `T` are the linear and quadratic coefficients for perturbations at the range entrance.
 
+Both endpoints accept observations. For example, use
+`lat.transfer_maps(energy=1.0, start=q.exit, stop=second)` in the line above.
+With `SecondTM`, a steering offset can change the downstream linear
+coefficient through feed-down. Each partial quadratic map describes the
+selected slice. Splitting a nonlinear element and composing truncated maps
+can change the result relative to a single full-element map.
+
 #### Arguments:
-- **energy** (`float`): The initial electron beam energy in GeV.
-- **output_at_each_step** (`bool`, optional): If `True`, returns the transfer maps at each step in the lattice.
-- **start** ([`Element`](../elements/element.md), optional): The element to start from in the sequence.
-- **stop** ([`Element`](../elements/element.md), optional): The element to stop at in the sequence.
+- `energy` is the reference energy in GeV **at the selected start**. At a cavity centre, include the energy gain from the first half.
+- `output_at_each_step=True` returns the cumulative maps after every body and edge.
+- `start` accepts an observation or a plain element for its entrance. The default is the lattice entrance.
+- `stop` accepts an observation or a plain element for its exit. The default is the lattice end.
 
 #### Returns:
 The default result is `B, R, T` at the end of the selected range. For the cumulative maps after every sub-map, including entrance and exit maps, request the four lists below. The fourth list gives the distance in metres from the start of the selected range. Thin maps can share an `s` value.
@@ -214,16 +286,16 @@ Each dictionary contains, among others, the following fields:
 - Element `tilt` represents a rotation around the local s-axis (MAD-8 convention).
 - The survey is purely geometric and does not affect beam dynamics or tracking.
 
-### `print_sequence(self, start: E = None, stop: E = None)`
+### `print_sequence(self, start=None, stop=None)`
 
-Prints the sequence of elements in the lattice, including their lengths and start/end positions.
+Lists traversed lengths and positions in metres from the selected start. A centre boundary includes only the selected half of that element.
 
 #### Arguments:
-- **start** ([`Element`](../elements/element.md), optional): The element to start from in the sequence.
-- **stop** ([`Element`](../elements/element.md), optional): The element to stop at in the sequence.
+- `start` accepts an observation or a plain element for its entrance. The default is the lattice entrance.
+- `stop` accepts an observation or a plain element for its exit. The default is the lattice end.
 
 #### Returns:
-- A list of strings representing the sequence of elements.
+- A list of strings with a header followed by one row per traversed element.
 
 ---
 

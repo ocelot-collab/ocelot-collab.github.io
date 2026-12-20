@@ -67,11 +67,17 @@ During each evaluation, matcher builds a `MatchState` with:
 
 - `twiss_start`: effective initial Twiss used in this evaluation.
 - `twiss_by_element`: dictionary of uniquely placed elements to their exit Twiss.
-- `twiss_at(element, occurrence=None)`: exit Twiss for a unique element, or for
-  an explicitly selected zero-based occurrence of a repeated element.
+- `twiss_at(element, occurrence=None)` returns exit optics by default.
+  `state.twiss_at(q.centre(occurrence=1))` selects the second placement.
+  `state.twisses_at(q.centre)` returns the centres of all placements.
 - `twiss_sequence`: ordered exit Twiss values, one per lattice occurrence.
 - `twiss_end`: Twiss at end of line for current state.
-- `r_matrix(start, end)`: cached transfer matrix accessor.
+- `r_matrix(start, end)` uses the polynomial transfer map and the energy
+  at the chosen start. Try `state.r_matrix(q.exit, screen.entrance)`.
+
+Twiss, phase and matrix targets accept
+[element faces](magnet-lattice.md#element-faces-and-repeated-placements).
+Keep the physical element as the variable when adjusting its strength.
 
 Important for periodic matching:
 
@@ -145,11 +151,11 @@ problem.target_phase_advance(
 )
 ```
 
-Both boundary elements are included, even if they have finite length.
-`start=end` measures the phase through that one element. `None` selects the
-corresponding boundary of the full lattice. Each specified boundary must occur
-exactly once, and `end` must not precede `start`; repeated objects inside the
-section are allowed.
+Plain elements include both boundaries, so passing the same magnet twice
+measures the phase through that magnet. For the downstream half use
+`start=q.centre, end=q.exit`. Each boundary must identify one placement.
+`None` selects the corresponding end of the lattice. The end must follow
+or coincide with the start.
 
 The target value is a finite real angle in radians. Residuals use the shortest
 signed phase difference modulo `periodicity`, which defaults to `2*pi`.
@@ -876,6 +882,35 @@ Script output:
 Before/after image from the demo:
 
 ![Matcher Ultimate Example Before/After](/img/Ocelot-basic-1_files/matcher_ex_before_after.png)
+
+## Recovering entrance Twiss from a measurement
+
+For uncoupled transport with known energy and dispersion, vary only the
+four entrance ellipse parameters. This example uses a measurement at the
+centre of a 4 m drift. The fitted entrance has horizontal beta and alpha
+of 2 m and 0, and vertical beta and alpha of 4 m and 1.
+
+```python
+import ocelot as ocl
+from ocelot.cpbd.matcher import MatchProblem
+
+d = ocl.Drift(l=4.0)
+lat = ocl.MagneticLattice([d])
+seed = ocl.Twiss(E=1.0, beta_x=2.3, alpha_x=0.1, beta_y=3.7, alpha_y=0.9)
+fit = MatchProblem(lat, seed)
+measured = dict(beta_x=4.0, alpha_x=-1.0, beta_y=2.0, alpha_y=0.0)
+for field, value in measured.items():
+    limits = (1e-6, None) if field.startswith("beta") else None
+    fit.vary_twiss(field, limits=limits)
+    fit.target_twiss(d.centre, field, value, tol=1e-9)
+result = fit.solve(tol=1e-12)
+assert result.success, result.message
+prediction, = ocl.twiss(lat, fit.twiss0, observations=d.centre)
+assert all(abs(getattr(prediction, k) - v) < 1e-8 for k, v in measured.items())
+```
+
+Check the prediction before reusing `fit.twiss0` in a separate magnet fit.
+Four projected Twiss values alone cannot determine a general coupled beam.
 
 ## Regression + Benchmark Test
 

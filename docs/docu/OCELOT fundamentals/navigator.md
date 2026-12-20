@@ -72,9 +72,16 @@ Returns the list of all physics processes that have been added to the navigator.
 
 #### `add_physics_proc(self, physics_proc, elem1, elem2)`
 
-Registers the process and calls its `prepare(lat)` method. For a finite-length interval, scheduling begins at the entrance of `elem1` and ends at the entrance of `elem2`. To cover the full length of the last magnet, place a marker after it and pass that marker as `elem2`.
+Registers the process and calls its `prepare(lat)` method. Plain elements
+select the entrance at both boundaries. To cover one whole magnet, use
+`navi.add_physics_proc(proc, q.entrance, q.exit)`. To register a point
+process, pass the same position twice. For example, use
+`point = d.centre(occurrence=1)` and `navi.add_physics_proc(proc, point, point)`.
 
-Both arguments must identify unique occurrences by object identity. Using the same unique element twice registers a single kick at its entrance with `dz=0`. A zero-length start element immediately followed by the stop element also defines a point kick.
+[Element faces](magnet-lattice.md#element-faces-and-repeated-placements)
+also work with bulk registration. They distinguish positions before and
+after a thin kick at the same longitudinal coordinate. A zero-length plain
+start element immediately followed by the stop element defines a point kick.
 
 #### Arguments:
 - **physics_proc** [(`PhysProc`)](../physics-processes/phys-proc.md): The physical process to be applied, e.g., SpaceCharge, CSR, Wake, etc.
@@ -109,10 +116,11 @@ With no arguments, the method selects the whole lattice.
 - `start` is the first element to include. It defaults to the lattice entrance.
 - `stop` is the first element to exclude. Omit it to continue to the lattice end.
 
-Each supplied boundary and each selected aperture must occur exactly once in
-the full lattice. Ocelot checks object identity, so distinct elements may share
-an ID. A missing or repeated boundary or a repeated selected aperture raises
-`ValueError` before any new cuts are registered.
+Plain boundaries and selected aperture objects must be unique. For a shared
+aperture, select its placement explicitly with `start=ap.entrance(occurrence=1)`
+and `stop=ap.exit(occurrence=1)`. The exit includes the aperture cut. A
+missing or ambiguous location raises `ValueError` before any new cuts are
+registered.
 
 See [Activating lattice apertures](../physics-processes/apertures.md#activating-lattice-apertures)
 for an example with a reused drift.
@@ -186,7 +194,7 @@ Removes processes that have been applied from the list of active processes and m
 
 #### `jump_to(self, z: float)`
 
-Sets the current position of the navigator to a new position `z`.
+Sets the navigator position by distance or by an explicit observation such as `navi.jump_to(q.centre)`.
 
 #### Arguments:
 - **z** (`float`): The position to jump to.

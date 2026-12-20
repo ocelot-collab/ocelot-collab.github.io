@@ -36,6 +36,10 @@ This split allows OCELOT to keep a stable public API while still supporting seve
 
 For a more detailed explanation, start with [Element Architecture](./architecture.md) and then read the class pages for [`OpticElement`](./optical-element.md), [`Element`](./element.md), and [`Magnet`](./magnet.md). If you want to extend CPBD itself, continue with [How to Create a New Element](../how-to/new_element.md) or [How to Create a New TM](../how-to/new_tm.md).
 
+Every element wrapper exposes [`entrance`, `centre` and `exit`](../OCELOT%20fundamentals/magnet-lattice.md#element-faces-and-repeated-placements)
+as read-only observations. For a reused element, `q.centre(occurrence=1)`
+identifies the centre of its second placement.
+
 ## File Layout
 
 For most element families you will find at least two files in `ocelot/cpbd/elements/`:

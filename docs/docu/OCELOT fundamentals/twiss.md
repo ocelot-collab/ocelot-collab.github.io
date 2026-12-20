@@ -96,13 +96,36 @@ DataFrame when `return_df=True`.
   `periodic_twiss`, it is optional and supplies values such as beam energy and
   emittance; its transverse Twiss parameters are replaced by the periodic
   solution.
-- **nPoints** (`int`, optional): Number of longitudinal sample points. If
-  `None`, values are calculated at element exits.
+- `nPoints` sets the number of longitudinal samples. By default the trace
+  includes the entrance and each map boundary.
+- `observations` selects one element face or a list of faces. Use this
+  option on its own, without `nPoints` or `attach2elem`.
 - **return_df** (`bool`, optional): Return a pandas DataFrame instead of a list.
 - **attach2elem** (`bool` or iterable, optional): With `nPoints=None`, attach
   exit optics as `element.tws`. Every selected element instance must occur
   exactly once in the lattice. Reused instances are rejected because one
   attribute cannot describe several positions.
+
+## Sampling element faces
+
+```python
+import ocelot as ocl
+
+d = ocl.Drift(l=1.0)
+q = ocl.Quadrupole(l=0.4, k1=1.2)
+lat = ocl.MagneticLattice([d, q, d])
+seed = ocl.Twiss(E=1.0, beta_x=2.0, beta_y=4.0)
+where = [q.exit, q.entrance, d.centre(occurrence=1), q.exit]
+points = ocl.twiss(lat, seed, observations=where)
+assert points[0] is not points[3]
+```
+
+Both optics functions return independent samples in the requested order.
+A plain element selects its exit. [Explicit faces](magnet-lattice.md#element-faces-and-repeated-placements)
+distinguish thin maps at the same longitudinal position. `periodic_twiss`
+still finds the periodic solution for the entire lattice. To sample a steered
+trajectory use `reference_orbit=ocl.Particle()`. In coupled optics the
+reported phase is a projection and can be undefined at a zero projection.
 
 ## Examples
 

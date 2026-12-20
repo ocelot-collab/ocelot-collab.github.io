@@ -32,12 +32,16 @@ The range includes `start` and excludes `stop`. Here the marker selects the
 end of the range just before the second drift. To activate both apertures,
 use `navi.activate_apertures()` instead on a fresh navigator.
 
-Reusing `d` is valid. Passing it as `start` or `stop` raises `ValueError`
-because it identifies two positions. Use a unique marker such as `end`
-to indicate the intended position. Each selected aperture must also be a
-unique object in the full lattice, even if only one occurrence falls in the
-range. You can give distinct objects the same ID. If a location is missing
-or ambiguous, the navigator leaves existing processes unchanged.
+Reusing `d` is valid. Passing it as a plain boundary raises `ValueError`
+because it identifies two positions. Use the marker `end` or specify
+`stop=d.entrance(occurrence=1)` for the entrance of the second drift.
+
+The same aperture object can also occur more than once. To activate just
+its second placement, pass `start=ap.entrance(occurrence=1)` and
+`stop=ap.exit(occurrence=1)`. Without an explicit selection a repeated
+aperture raises `ValueError`, even when only one occurrence lies in the
+range. Distinct objects can share an ID. If a location is missing or
+ambiguous, the navigator leaves existing processes unchanged.
 
 ---
 

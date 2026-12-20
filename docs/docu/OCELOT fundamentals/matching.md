@@ -17,6 +17,11 @@ It supports constraints for periodic solutions, beam optics matching, and specif
 
 ## Parameters
 
+For a constraint at an [element face](magnet-lattice.md#element-faces-and-repeated-placements),
+use a key such as `q.centre` or `q.exit(occurrence=1)` in `constr`.
+This selects one sample in `match` and `match_beam`. A plain element keeps
+the original sampling rule of each function. Variables remain physical elements.
+
 ### Required Parameters
 - **`lat`** [(`MagneticLattice`)](magnet-lattice.md): The magnetic lattice object to be optimized.
 - **`constr`** (`dict`): A dictionary of constraints. Examples:
