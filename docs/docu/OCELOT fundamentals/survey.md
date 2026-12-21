@@ -163,21 +163,21 @@ MAD-8 survey conventions for position/orientation propagation.
 
 `MachineLayout` is **geometry-only**: it does not affect tracking or optics. Its purpose is to:
 - survey several beamlines in a common global frame,
-- connect child lines to a parent line at a named anchor element,
+- connect child lines to a parent line at a chosen element face,
 - support facility-level plotting (2D/3D) and coarse interference checks.
 
 ### Key semantics
 
 - **Survey-driven geometry:** all positions/orientations come from `MagneticLattice.survey()`.
 - **Explicit branching:** a child line attaches to a parent line by `anchor_element_id`.
-- **Endpoint anchoring:** branching always happens at the **exit** of the anchor element (`r_end`, `W`).
+- A unique ID selects the element exit. An [observation](magnet-lattice.md#observations) selects the exact face and occurrence. The child inherits the position and local orientation there.
 - **Parent-first evaluation:** surveys are computed in parent-first order (independent of `add_line()` order).
 
 ### Methods
 
 - **`add_line(name, lattice, parent_name=None, anchor_element_id=None)`**  
-  Register a beamline. If `parent_name` is given, the beamline is treated as a branch starting at the
-  exit of `anchor_element_id` in the parent line.
+  Register a beamline. For a branch, supply the parent name and an anchor in that line.
+  The survey resolves the anchor after registration. A missing or ambiguous anchor raises `ValueError`.
 
 - **`survey()`**  
   Compute surveys for all registered lines in parent-first order and cache the results in `self._surveys`.
@@ -399,5 +399,24 @@ else:
   - bends: ~0.3–0.6 m
 
 ### 3) Anchor semantics for branches
-A child line starts at the **exit** of the anchor element in the parent line and inherits the parent’s orientation at that point.
+In the example above, `anchor_element_id="b1"` starts the dump line at the
+exit of the unique bend named `b1`. If a parent reuses a drift twice, we can
+start a branch at the centre of its second occurrence.
+
+```python
+import ocelot as ocl
+from ocelot.cpbd.layout import MachineLayout
+
+d = ocl.Drift(l=2.0, eid="D")
+layout = MachineLayout()
+layout.add_line("main", ocl.MagneticLattice([d, d]))
+layout.add_line(
+    "branch", ocl.MagneticLattice([ocl.Drift(l=1.0)]),
+    parent_name="main", anchor_element_id=d.centre(occurrence=1),
+)
+print(layout.survey()["branch"][0]["Z"])  # 3.0 m
+```
+
+Here `anchor_element_id="D"` would be ambiguous. A bare integer also
+denotes an ID. Use `ocl.Observation(1, "centre")` for sequence index 1.
 

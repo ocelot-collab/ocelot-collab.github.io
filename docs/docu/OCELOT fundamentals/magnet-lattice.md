@@ -1,101 +1,270 @@
 ---
 sidebar_position: 5
 title: MagneticLattice
-description: MagneticLattice class
+description: Build a beamline, inspect its geometry and calculate optics and transfer maps at specific element positions.
 ---
 
-# [MagneticLattice](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/magnetic_lattice.py#L169) Class
+# MagneticLattice
 
-## Description
+## Why do we need a MagneticLattice?
 
-The [`MagneticLattice`](https://github.com/ocelot-collab/ocelot/blob/6a8abed5b714fb9447d227d72de1f5c208d2b7f9/ocelot/cpbd/magnetic_lattice.py#L169) class
-represents a magnetic lattice, which is a sequence of elements forming a beamline. The lattice elements can include magnets, 
-quadrupoles, undulators, and drifts, and they are used to model the trajectory and dynamics of a particle beam. 
-This class allows for various operations like updating transfer maps, calculating lattice length, and finding specific 
-elements within the lattice. It also provides functionality for calculating transfer maps and periodic Twiss parameters.
-
-### Simplest Example of Use
-
-```python
-from ocelot import *
-# Create elements of beamline
-d = Drift(l=1)
-q = Quadrupole(l=1, k1=1)
-
-# Create your beamline - sequence of elements
-cell = (d, q)
-
-lat = MagneticLattice(cell)
-```
-
----
-
-## Constructor
-```python
-MagneticLattice(sequence, start=None, stop=None, method=None)
-```
-#### Arguments:
-- `sequence` is an iterable of elements. Ocelot flattens nested sequences before resolving positions.
-- `start` accepts an element or an `Observation`. A plain element selects its entrance. Omit `start` to begin at the lattice entrance.
-- `stop` accepts an element or an `Observation`. A plain element selects its exit. Omit `stop` to continue to the lattice end.
-- **method** (`dict`, optional). Omitting it requests `{"global": TransferMap}`. A family that cannot use the global method falls back to its declared default. An entry keyed by an element class takes precedence and must be supported by that class. Use `method={}` to keep the maps already selected on individual elements.
-
-```python
-import ocelot as ocl
-
-q = ocl.Quadrupole(l=0.2, k1=1.0, tm=ocl.SecondTM)
-lat = ocl.MagneticLattice([q], method={})
-assert isinstance(lat.sequence[0].tms[0], ocl.SecondTM)
-```
-
-The sequence can reuse an element object. Plain `start` and `stop` elements
-must each identify one placement. The range includes both elements in full.
-Passing the same unique element twice selects that one element.
-
-## Element faces and repeated placements
-
-The properties `q.entrance`, `q.centre` and `q.exit` return immutable
-`Observation` objects. The entrance precedes the first map, including any
-entrance edge. The centre follows the entrance edge and half of the body.
-The exit follows the final map, including any exit edge. A thin element's
-centre is its exit. A thick `Matrix` has no defined centre map.
+Suppose we want to know how the focusing strength of a quadrupole affects
+the beam at a screen. We can start by writing down the elements in the
+order the beam encounters them.
 
 ```python
 import ocelot as ocl
 
 d = ocl.Drift(l=1.0, eid="D")
-q = ocl.Quadrupole(l=0.4, k1=1.2, eid="Q")
-lat = ocl.MagneticLattice([d, q, d])
-second = d.centre(occurrence=1)
+q = ocl.Quadrupole(l=0.2, k1=1.0, eid="Q1")
+screen = ocl.Marker(eid="SCREEN")
 
-assert lat.find_element_indices(d) == [0, 2]
-assert lat.resolve_element_index(d, occurrence=1) == 2
-assert lat.resolve_observation(second) == (2, "centre")
-assert lat.resolve_observation(ocl.Observation(2, "centre")) == (2, "centre")
-assert lat.resolve_observation(ocl.Observation("D", "centre", occurrence=1)) == (2, "centre")
-
-R = lat.first_order_transfer_matrix(energy=1.0, start=q.exit, stop=second)
-B, R_map, T = lat.transfer_maps(energy=1.0, start=q.exit, stop=second)
-assert R[0, 1] == R_map[0, 1] == 0.5
+cell = (d, q, d, screen)
 ```
 
-An occurrence counts from zero among matches of the same Python object or
-the supplied ID. An integer selector is an absolute sequence index. Distinct
-objects can have the same ID. A missing or ambiguous selector raises
-`ValueError`. Co-located thin elements retain their sequence order. Reversing
-the order of the endpoints raises `ValueError`, even at the same distance.
+Here `cell` is an ordinary Python tuple. It describes a quadrupole with
+one metre of free space on either side. The marker records the location
+of the screen. We have yet to specify anything about the beam.
 
-Using the same plain element for both boundaries includes the whole element.
-Two boundaries that resolve to the same face give the identity matrix and
-zero transport distance. Both cases are shown here for the quadrupole above.
+To use this beamline in a calculation, we build a lattice.
+
+```python
+lat = ocl.MagneticLattice(cell)
+```
+
+**`MagneticLattice` connects the sequence of elements to the physics
+calculations.** It puts the elements in beam order, flattens any nested
+sections and applies the tracking methods selected for each element.
+Most beam dynamics functions in Ocelot take this lattice as their input.
+
+![A drift, quadrupole, drift and screen form a lattice shared by Twiss, tracking and matching.](/img/magnetic-lattice-workflow.svg)
+
+We can use the same `lat` to [calculate the optics](twiss.md),
+[track a bunch](tracking.md) or [match the quadrupole strength](matcher.md).
+During tracking, the [Navigator](navigator.md) uses the lattice to decide
+where to take each step and where to apply physics processes.
+
+## What does the lattice know about itself?
+
+We can already inspect the beamline, even before we have a beam.
+
+```python
+print(lat.totalLen)                      # 2.2 metres
+print(lat.find_indices(ocl.Quadrupole))  # [1]
+print(lat.find_element_indices(d))       # [0, 2]
+print(*lat.print_sequence(), sep="\n")
+```
+
+```text
+id                length          start      end
+D                 1.0             0.0        1.0
+Q1                0.2             1.0        1.2
+D                 1.0             1.2        2.2
+SCREEN            0.0             2.2        2.2
+```
+
+The table gives distances along the reference trajectory in metres.
+For the position and orientation of the elements in the laboratory,
+use a [survey](survey.md). This distinction matters as soon as the
+beamline bends.
+
+```python
+centres, exits = lat.survey()
+print(exits[-1]["r_end"])  # [0.  0.  2.2] in metres
+```
+
+## Working with the lattice
+
+Let us calculate the horizontal beta function at the screen for a 1 GeV
+beam. We start with a waist in both planes and beta functions of 5 m.
+
+```python
+tws0 = ocl.Twiss(E=1.0, beta_x=5.0, beta_y=5.0)
+tws = ocl.twiss(lat, tws0)
+print(round(tws[-1].beta_x, 3))  # 3.821 m
+```
+
+What happens if we double the quadrupole strength?
+
+```python
+q.k1 = 2.0
+tws = ocl.twiss(lat, tws0)
+print(round(tws[-1].beta_x, 3))  # 2.193 m
+```
+
+The horizontal beta function at the screen has decreased. We could
+change `q.k1` directly because `lat.sequence[1]` and `q` refer to the
+same Python object. Ocelot rebuilds the affected maps when needed.
+We only had to repeat the optics calculation.
+
+To keep this setting for another session, save the elements and entrance
+Twiss parameters to a Python file. The file defines `cell` and `twiss0`.
+
+```python
+lat.save_as_py_file("beamline.py", twiss0=tws0, remove_rep_drifts=False)
+```
+
+## Element faces and repeated placements
+
+### One element, multiple positions
+
+Ocelot has long allowed the same element object to appear several times
+in a lattice. In fact, we have already used this feature.
+
+```python
+print(lat.sequence[0] is lat.sequence[2])  # True
+```
+
+Changing `d.l` would change **both** drifts. In a periodic structure we
+can reuse a quadrupole in the same way, so that one strength setting
+controls several magnets. Use separate objects if you want to adjust
+them independently.
+
+Now suppose we want to calculate the transport up to the **second**
+drift. What would `lat.transfer_maps(energy=1.0, stop=d)` do?
+
+In older code a lookup could silently select the first drift, 1 m into
+the line. We wanted to reach 2.2 m. Today this call raises `ValueError`
+and reports the two possible indices, `[0, 2]`. The beam passes through
+both drifts in order, but a single endpoint needs a unique position.
+
+### Observations
+
+An `Observation` identifies where to evaluate a quantity or start or stop a
+calculation. Every beamline element provides three properties that return immutable observations.
+
+| Property | Position |
+| --- | --- |
+| `q.entrance` | Before the first map, even if it is an entrance edge |
+| `q.centre` | Halfway through the body, after any entrance edge |
+| `q.exit` | After the last map, including any exit edge |
+
+For a shared element, count its occurrences from zero. The first drift
+ends at 1 m, the quadrupole centre is at 1.1 m and the second drift ends
+at 2.2 m.
+
+```python
+first = d.exit(occurrence=0)
+second = d.exit(occurrence=1)
+
+samples = ocl.twiss(lat, tws0, observations=[first, q.centre, second])
+print([t.s for t in samples])  # [1.0, 1.1, 2.2]
+```
+
+If you know the element ID or the sequence index, you can also construct
+an observation directly. All four expressions select the same position here.
+
+```python
+second = d.exit(occurrence=1)
+assert second == ocl.Observation(d, "exit", occurrence=1)
+by_id = ocl.Observation("D", "exit", occurrence=1)
+by_index = ocl.Observation(2, "exit")
+for point in (second, by_id, by_index):
+    assert lat.resolve_observation(point) == (2, "exit")
+```
+
+The occurrence counts matches of the same object or of the specified ID.
+Different objects can share an ID. An integer selector is an absolute
+index in the flattened sequence. To inspect the possible indices, use
+`lat.find_element_indices(d)`. To obtain the index of the second placement,
+use `lat.resolve_element_index(d, occurrence=1)`.
+
+A thin element's centre is its exit. Two consecutive thin elements can
+have different optics at the same longitudinal coordinate, so their
+order in the lattice matters. A thick `Matrix` supplies only the complete
+map. Asking for its centre raises `ValueError` because its internal
+transport is unknown.
+
+### When do I need separate objects?
+
+An observation lets us read the optics at a particular placement. Changing
+the strength of a shared magnet still changes every placement. This matters
+when a routine sets a device position or adjusts a magnet.
+
+- Use a separate object for each selected BPM and corrector in `Orbit` and
+  each corrector passed to `convert_cors2dipoles`. Give the devices unique
+  IDs if you address response matrix rows or columns by name.
+- `BunchCompressorUpdate` and `SectionTrack.bc_analysis()` need four distinct
+  dipoles, each appearing once in the lattice. The drifts can still be shared.
+
+A [survey branch](survey.md#machinelayout-class) or a
+[matching reference](matching.md#parameters) only needs a position.
+Use an observation to choose it.
+
+## First-order transport and transfer maps
+
+How does a small change in angle at the quadrupole exit affect the
+horizontal position at the screen? The remaining section is a 1 m drift,
+so a 1 mrad change in angle gives a 1 mm change in position.
+
+```python
+R = lat.first_order_transfer_matrix(energy=1.0, start=q.exit, stop=second)
+print(R[0, 1])  # R12 = 1.0 m
+
+B, R_map, T = lat.transfer_maps(energy=1.0, start=q.exit, stop=second)
+print(R_map[0, 1])  # R12 = 1.0 m
+```
+
+The first call returns the 6 × 6 matrix used to propagate Twiss
+parameters. The second returns the offset `B`, the linear coefficient
+`R_map` and the quadratic coefficient `T` of the composed map.
+
+### Why can the two matrices differ?
+
+In a drift both matrices give the same answer. Now consider a horizontal
+corrector followed by a drift and a sextupole. We use `SecondTM` to
+include second-order effects.
+
+```python
+cor = ocl.Hcor(angle=0.001)
+sex = ocl.Sextupole(l=0.2, k2=10.0)
+line = ocl.MagneticLattice(
+    [cor, ocl.Drift(l=1.0), sex],
+    method={"global": ocl.SecondTM},
+)
+
+R = line.first_order_transfer_matrix(energy=1.0)
+B, R_map, T = line.transfer_maps(energy=1.0)
+print(R[1, 0])      # R21 = 0.0
+print(R_map[1, 0])  # R21 = -0.0022 per metre
+```
+
+The corrector gives a particle a 1 mrad kick. It reaches the sextupole
+about 1 mm off axis. At this offset the sextupole acts partly like a
+quadrupole. This extra focusing is called **feed-down**.
+
+`first_order_transfer_matrix()` multiplies the first-order element matrices
+used in ordinary Twiss propagation. A centred sextupole has no linear
+focusing in this calculation. `transfer_maps()` composes the polynomial
+maps. The steering offset generated inside the section enters the
+quadratic sextupole map and changes its linear response.
+
+Try setting `cor.angle = 0.0` and repeating the two calculations. Both
+values of R21 become zero.
+
+| What do you need? | Call | Where to specify `energy` in GeV |
+| --- | --- | --- |
+| The 6 × 6 matrix for first-order optics | `lat.first_order_transfer_matrix()` | Lattice entrance |
+| The offset, linear and quadratic coefficients | `lat.transfer_maps()` | Selected start |
+| Only the linear coefficient of the polynomial map | `ocl.lattice_transfer_map(lat, energy=1.0)` | Selected start |
+
+For an accelerating beamline, see the [RF example below](#energy-after-an-rf-cavity).
+
+### Which boundaries are included?
+
+Passing the same plain element for both boundaries includes the whole
+element. Passing the same face twice gives the identity matrix and zero
+transport distance. Reversing the order of the endpoints raises `ValueError`,
+even if the longitudinal coordinates coincide.
 
 ```python
 import numpy as np
 
-full = lat.first_order_transfer_matrix(1.0, start=q, stop=q)
-np.testing.assert_allclose(full, lat.first_order_transfer_matrix(1.0, start=q.entrance, stop=q.exit))
+full = lat.first_order_transfer_matrix(energy=1.0, start=q, stop=q)
+faces = lat.first_order_transfer_matrix(energy=1.0, start=q.entrance, stop=q.exit)
+np.testing.assert_allclose(full, faces)
 
-same_face = lat.first_order_transfer_matrix(1.0, start=q.exit, stop=q.exit)
+same_face = lat.first_order_transfer_matrix(energy=1.0, start=q.exit, stop=q.exit)
 np.testing.assert_array_equal(same_face, np.eye(6))
 ```
 
@@ -105,6 +274,28 @@ np.testing.assert_array_equal(same_face, np.eye(6))
 | `twiss(..., observations=...)`, `state.twiss_at` | Element exit |
 | `Navigator.add_physics_proc` | Entrance of each boundary |
 | `Navigator.activate_apertures` | Include the start and exclude the stop |
+
+---
+
+## Constructor
+[`ocl.MagneticLattice(sequence, start=None, stop=None, method=None)`](https://github.com/ocelot-collab/ocelot/blob/dev/ocelot/cpbd/magnetic_lattice.py)
+#### Arguments:
+- `sequence` is an iterable of elements. Ocelot flattens nested sequences before resolving positions.
+- `start` accepts an element or an `Observation`. A plain element selects its entrance. Omit `start` to begin at the lattice entrance.
+- `stop` accepts an element or an `Observation`. A plain element selects its exit. Omit `stop` to continue to the lattice end.
+- **method** (`dict`, optional). Omitting it requests `{"global": TransferMap}`. A family that cannot use the global method falls back to its declared default. An entry keyed by an element class takes precedence and must be supported by that class. Use `method={}` to keep the maps already selected on individual elements.
+
+```python
+import ocelot as ocl
+
+q2 = ocl.Quadrupole(l=0.2, k1=1.0, tm=ocl.SecondTM)
+custom_lat = ocl.MagneticLattice([q2], method={})
+assert isinstance(custom_lat.sequence[0].tms[0], ocl.SecondTM)
+```
+
+The sequence can reuse an element object. Plain `start` and `stop` elements
+must each identify one placement. The range includes both elements in full.
+Passing the same unique element twice selects that one element.
 
 ---
 
@@ -179,7 +370,7 @@ Saves the lattice to a Python file.
 #### Arguments:
 - **file_name** (`str`): The path and name of the Python file where the lattice will be stored.
 - **twiss0** ([`Twiss`](twiss.md), optional): A `Twiss` object. If provided, the Twiss parameters will be written at the beginning of the lattice file. The older keyword `tws0` is accepted as an alias.
-- **remove_rep_drifts** (`bool`, optional): If `True`, reuses equivalent drift definitions when exporting the sequence.
+- **remove_rep_drifts** (`bool`, optional): The default reuses the first drift of each exactly equal length, including in the live lattice. Use `False` to preserve separate drift objects.
 - **power_supply** (`bool`, optional): If `True`, writes the power supply IDs into the file.
 
 ---
@@ -189,6 +380,8 @@ Saves the lattice to a Python file.
 Returns a 6 × 6 matrix in Ocelot coordinates `(x, px, y, py, tau, p)`.
 This is the first-order transport used by ordinary [Twiss propagation](twiss.md).
 It excludes sextupole feed-down from a steered orbit, even with `SecondTM` tracking.
+
+#### Energy after an RF cavity
 
 Both methods take `energy` in GeV. Which value should you pass if the
 section starts after an accelerating cavity?
@@ -219,7 +412,7 @@ np.testing.assert_allclose(R, R_map)
 Composes the element maps over the selected range. For zero input orbit, `B` is the exit orbit and `R` and `T` are the linear and quadratic coefficients for perturbations at the range entrance.
 
 Both endpoints accept observations. For example, use
-`lat.transfer_maps(energy=1.0, start=q.exit, stop=second)` in the line above.
+`lat.transfer_maps(energy=1.0, start=q.exit, stop=second)` in the [screen example](#first-order-transport-and-transfer-maps).
 With `SecondTM`, a steering offset can change the downstream linear
 coefficient through feed-down. Each partial quadratic map describes the
 selected slice. Splitting a nonlinear element and composing truncated maps

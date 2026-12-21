@@ -22,6 +22,26 @@ use a key such as `q.centre` or `q.exit(occurrence=1)` in `constr`.
 This selects one sample in `match` and `match_beam`. A plain element keeps
 the original sampling rule of each function. Variables remain physical elements.
 
+A plain element target applies at every placement of that object. A
+`"->"` rule needs one upstream reference. In `match()`, a `"delta"`
+constraint needs exactly two endpoints. A missing or repeated reference
+or endpoint raises `ValueError` before fitting.
+
+For example, suppose the same drift `d` appears twice. To ask for a
+horizontal beta function 2 m larger at its second exit than at its first,
+select both exits explicitly.
+
+```python
+import ocelot as ocl
+
+d = ocl.Drift(l=1.0)
+q = ocl.Quadrupole(l=0.2, k1=1.0)
+lat = ocl.MagneticLattice([d, q, d])
+first = d.exit(occurrence=0)
+second = d.exit(occurrence=1)
+constr = {second: {"beta_x": ["->", first, 2.0]}}
+```
+
 ### Required Parameters
 - **`lat`** [(`MagneticLattice`)](magnet-lattice.md): The magnetic lattice object to be optimized.
 - **`constr`** (`dict`): A dictionary of constraints. Examples:
