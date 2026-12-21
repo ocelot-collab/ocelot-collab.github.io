@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="320" viewBox="0 0 780 320" role="img" aria-labelledby="title desc">
+  <title id="title">From a beamline to an Ocelot calculation</title>
+  <desc id="desc">The same one-metre drift appears before and after the quadrupole. A marker represents the screen. MagneticLattice turns this sequence into the lattice passed to optics, tracking and matching.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto" viewBox="0 0 6 6">
+      <path d="M0 0 6 3 0 6Z" fill="#426677"/>
+    </marker>
+  </defs>
+  <rect width="780" height="320" rx="14" fill="#f3f8fa"/>
+  <g font-family="system-ui, sans-serif" font-size="17" text-anchor="middle" fill="#153846">
+    <g font-weight="600">
+      <text x="226" y="33">D</text>
+      <text x="390" y="33">Q1</text>
+      <text x="554" y="33">D</text>
+      <text x="690" y="33">SCREEN</text>
+    </g>
+    <path d="M47 61 H736" fill="none" stroke="#426677" stroke-width="2" marker-end="url(#arrow)"/>
+    <path d="M90 61 H362 M418 61 H690" fill="none" stroke="#649bc2" stroke-width="6"/>
+    <path d="M90 52 V70" stroke="#426677" stroke-width="2"/>
+    <rect x="362" y="41" width="56" height="40" rx="4" fill="#107583"/>
+    <path d="M362 61 H418" stroke="#a9d8d8" stroke-width="4"/>
+    <path d="M690 42 V80" stroke="#b85119" stroke-width="5"/>
+    <g fill="#365465" font-size="16">
+      <text x="226" y="90">1 m</text>
+      <text x="390" y="102">0.2 m</text>
+      <text x="554" y="90">1 m</text>
+    </g>
+    <g fill="none" stroke="#426677" stroke-width="2" marker-end="url(#arrow)">
+      <path d="M390 142 V164"/>
+      <path d="M390 214 V237 H137 V258"/>
+      <path d="M390 237 V258"/>
+      <path d="M390 237 H643 V258"/>
+    </g>
+    <g font-family="Menlo, Consolas, monospace" font-size="19">
+      <text x="390" y="134">cell = (d, q, d, screen)</text>
+      <rect x="175" y="167" width="430" height="48" rx="8" fill="#0d6475"/>
+      <text x="390" y="197" fill="white">lat = ocl.MagneticLattice(cell)</text>
+    </g>
+    <g fill="#fff" stroke="#9ebdc8" stroke-width="1.5">
+      <rect x="26" y="261" width="222" height="42" rx="7"/>
+      <rect x="279" y="261" width="222" height="42" rx="7"/>
+      <rect x="532" y="261" width="222" height="42" rx="7"/>
+    </g>
+    <g font-weight="600" font-size="18">
+      <text x="137" y="288">Twiss optics</text>
+      <text x="390" y="288">Tracking</text>
+      <text x="643" y="288">Matching</text>
+    </g>
+  </g>
+</svg>
