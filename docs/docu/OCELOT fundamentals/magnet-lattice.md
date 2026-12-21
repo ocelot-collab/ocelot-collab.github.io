@@ -74,8 +74,9 @@ assert lat.resolve_observation(second) == (2, "centre")
 assert lat.resolve_observation(ocl.Observation(2, "centre")) == (2, "centre")
 assert lat.resolve_observation(ocl.Observation("D", "centre", occurrence=1)) == (2, "centre")
 
-R = lat.design_transfer_matrix(entrance_energy=1.0, start=q.exit, stop=second)
-assert R[0, 1] == 0.5
+R = lat.first_order_transfer_matrix(energy=1.0, start=q.exit, stop=second)
+B, R_map, T = lat.transfer_maps(energy=1.0, start=q.exit, stop=second)
+assert R[0, 1] == R_map[0, 1] == 0.5
 ```
 
 An occurrence counts from zero among matches of the same Python object or
@@ -91,16 +92,16 @@ zero transport distance. Both cases are shown here for the quadrupole above.
 ```python
 import numpy as np
 
-full = lat.design_transfer_matrix(1.0, start=q, stop=q)
-np.testing.assert_allclose(full, lat.design_transfer_matrix(1.0, start=q.entrance, stop=q.exit))
+full = lat.first_order_transfer_matrix(1.0, start=q, stop=q)
+np.testing.assert_allclose(full, lat.first_order_transfer_matrix(1.0, start=q.entrance, stop=q.exit))
 
-same_face = lat.design_transfer_matrix(1.0, start=q.exit, stop=q.exit)
+same_face = lat.first_order_transfer_matrix(1.0, start=q.exit, stop=q.exit)
 np.testing.assert_array_equal(same_face, np.eye(6))
 ```
 
 | Call | Default for plain elements |
 | --- | --- |
-| `transfer_maps`, `design_transfer_matrix`, `target_phase_advance` | Entrance of the start to exit of the stop |
+| `transfer_maps`, `first_order_transfer_matrix`, `target_phase_advance` | Entrance of the start to exit of the stop |
 | `twiss(..., observations=...)`, `state.twiss_at` | Element exit |
 | `Navigator.add_physics_proc` | Entrance of each boundary |
 | `Navigator.activate_apertures` | Include the start and exclude the stop |
@@ -115,7 +116,7 @@ This method returns the elements traversed from `start` to `stop`. The
 constructor uses the same range rules. A centre cut on a uniform drift,
 quadrupole, sextupole, octupole, solenoid or corrector returns an independent
 half-length copy. If the cut needs a map that a standalone element cannot
-represent, use `transfer_maps` or `design_transfer_matrix` directly.
+represent, use `transfer_maps` or `first_order_transfer_matrix` directly.
 
 #### Arguments:
 - `start` accepts an element, observation or `None` for the lattice entrance. An exit skips the start element.
@@ -183,13 +184,35 @@ Saves the lattice to a Python file.
 
 ---
 
-### `design_transfer_matrix(entrance_energy, start=None, stop=None)`
+### `first_order_transfer_matrix(energy, start=None, stop=None)`
 
 Returns a 6 × 6 matrix in Ocelot coordinates `(x, px, y, py, tau, p)`.
-Supply the **lattice entrance** energy in GeV. Upstream RF gains determine
-the energy at the selected start. This is the first-order design transport
-used by ordinary [Twiss propagation](twiss.md). It excludes sextupole
-feed-down from a steered orbit, even with `SecondTM` tracking.
+This is the first-order transport used by ordinary [Twiss propagation](twiss.md).
+It excludes sextupole feed-down from a steered orbit, even with `SecondTM` tracking.
+
+Both methods take `energy` in GeV. Which value should you pass if the
+section starts after an accelerating cavity?
+
+- `first_order_transfer_matrix` takes the energy **at the lattice entrance**.
+  Ocelot calculates the energy gain up to `start`.
+- `transfer_maps` takes the energy **at the selected start**.
+  Include the upstream energy gain yourself.
+
+For example, a 100 MeV beam gains 50 MeV in an on-crest cavity. The drift
+that follows sees a 150 MeV beam. Both calls below give the same drift matrix.
+
+```python
+import numpy as np
+import ocelot as ocl
+
+cavity = ocl.Cavity(l=0.4, v=0.05, phi=0.0, freq=1.3e9)
+drift = ocl.Drift(l=2.0)
+line = ocl.MagneticLattice([cavity, drift])
+
+R = line.first_order_transfer_matrix(energy=0.10, start=drift.entrance)
+B, R_map, T = line.transfer_maps(energy=0.15, start=drift.entrance)
+np.testing.assert_allclose(R, R_map)
+```
 
 ### `transfer_maps(self, energy, output_at_each_step=False, start=None, stop=None)`
 
